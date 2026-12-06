@@ -20,6 +20,7 @@ use crate::core::time::{Duration, Instant};
 use crate::core::{
     Color, Em, InputMethod, Padding, Point, Rectangle, Renderer, Size, Text, Vector,
 };
+use crate::cursor;
 use crate::graphics::Compositor;
 use crate::program::{self, Program};
 
@@ -385,19 +386,41 @@ where
         }
     }
 
-    pub fn update_mouse(&mut self, interaction: mouse::Interaction) {
-        if interaction != self.mouse_interaction {
-            if let Some(icon) = conversion::mouse_interaction(interaction) {
-                self.raw.set_cursor(icon);
+    pub fn update_mouse(&mut self, interaction: mouse::Interaction, cursors: &mut cursor::Cache) {
+        if interaction == self.mouse_interaction {
+            return;
+        }
 
-                if self.mouse_interaction == mouse::Interaction::Hidden {
-                    self.raw.set_cursor_visible(true);
-                }
-            } else {
+        match &interaction {
+            mouse::Interaction::Hidden => {
                 self.raw.set_cursor_visible(false);
             }
+            mouse::Interaction::Custom(icon) => {
+                // A missing cursor is set by `apply_cursor` once the event loop creates it
+                if let Some(cursor) = cursors.get(icon) {
+                    self.raw.set_cursor(cursor);
+                }
+            }
+            standard => {
+                if let Some(icon) = conversion::mouse_interaction(standard) {
+                    self.raw.set_cursor(icon);
+                }
+            }
+        }
 
-            self.mouse_interaction = interaction;
+        if self.mouse_interaction == mouse::Interaction::Hidden {
+            self.raw.set_cursor_visible(true);
+        }
+
+        self.mouse_interaction = interaction;
+    }
+
+    /// Sets a newly created native cursor if the window is still showing its icon.
+    pub fn apply_cursor(&self, id: mouse::icon::Id, cursor: &winit::window::CustomCursor) {
+        if let mouse::Interaction::Custom(icon) = &self.mouse_interaction
+            && icon.id() == id
+        {
+            self.raw.set_cursor(cursor.clone());
         }
     }
 

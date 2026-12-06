@@ -1,5 +1,7 @@
+use crate::mouse::Icon;
+
 /// The interaction of a mouse cursor.
-#[derive(Debug, Eq, PartialEq, Clone, Copy, PartialOrd, Ord, Default)]
+#[derive(Debug, Eq, PartialEq, Clone, PartialOrd, Ord, Default)]
 #[allow(missing_docs)]
 pub enum Interaction {
     #[default]
@@ -30,4 +32,6 @@ pub enum Interaction {
     AllScroll,
     ZoomIn,
     ZoomOut,
+    /// A cursor drawn from your own pixels. See [`mouse::icon`](crate::mouse::icon).
+    Custom(Icon),
 }

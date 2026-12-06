@@ -29,6 +29,7 @@ pub use winit;
 pub mod clipboard;
 pub mod conversion;
 
+mod cursor;
 mod error;
 mod menu;
 mod proxy;
@@ -388,6 +389,11 @@ where
                                     },
                                 );
                             }
+                            Control::CreateCursor(cursor::Request { id, source }) => {
+                                let cursor = event_loop.create_custom_cursor(source);
+
+                                self.process_event(event_loop, Event::CursorCreated { id, cursor });
+                            }
                             Control::Exit => {
                                 self.process_event(event_loop, Event::Exit);
                                 event_loop.exit();
@@ -444,6 +450,10 @@ enum Event<Message: 'static> {
         make_visible: bool,
         on_open: oneshot::Sender<window::Id>,
     },
+    CursorCreated {
+        id: mouse::icon::Id,
+        cursor: winit::window::CustomCursor,
+    },
     EventLoopAwakened(winit::event::Event<Message>),
     Exit,
 }
@@ -462,6 +472,7 @@ enum Control {
         scale_factor: f32,
     },
     SetAutomaticWindowTabbing(bool),
+    CreateCursor(cursor::Request),
 }
 
 async fn run_instance<P>(
@@ -484,6 +495,13 @@ async fn run_instance<P>(
     use winit::event_loop::ControlFlow;
 
     let mut window_manager = window::Manager::new();
+    let mut cursors = cursor::Cache::new({
+        let mut control_sender = control_sender.clone();
+
+        move |request| {
+            let _ = control_sender.start_send(Control::CreateCursor(request));
+        }
+    });
     let mut is_window_opening = !is_daemon;
     let mut menus = menu::Manager::new(proxy.clone(), window_manager.focus_tracker());
     let mut menu_window = None;
@@ -931,7 +949,7 @@ async fn run_instance<P>(
                         {
                             window.request_redraw(redraw_request);
                             window.request_input_method(input_method);
-                            window.update_mouse(mouse_interaction);
+                            window.update_mouse(mouse_interaction, &mut cursors);
 
                             run_clipboard(&mut proxy, &mut clipboard, clipboard_requests, id);
                         }
@@ -1156,7 +1174,7 @@ async fn run_instance<P>(
                                     clipboard: clipboard_requests,
                                     ..
                                 } => {
-                                    window.update_mouse(mouse_interaction);
+                                    window.update_mouse(mouse_interaction, &mut cursors);
 
                                     #[cfg(not(feature = "unconditional-rendering"))]
                                     window.request_redraw(_redraw_request);
@@ -1254,6 +1272,13 @@ async fn run_instance<P>(
                     }
                     _ => {}
                 }
+            }
+            Event::CursorCreated { id, cursor } => {
+                for (_id, window) in window_manager.iter_mut() {
+                    window.apply_cursor(id, &cursor);
+                }
+
+                cursors.insert(id, cursor);
             }
             Event::Exit => break,
         }

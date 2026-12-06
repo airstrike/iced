@@ -244,7 +244,7 @@ where
             .map(|(child, (layout, tree))| {
                 child.mouse_interaction(tree, layout, cursor, viewport, renderer)
             })
-            .find(|&interaction| interaction != mouse::Interaction::None)
+            .find(|interaction| *interaction != mouse::Interaction::None)
             .unwrap_or_default()
     }
 

@@ -229,9 +229,9 @@ where
             self.content
                 .mouse_interaction(&tree.children[0], layout, cursor, viewport, renderer);
 
-        match (self.interaction, content_interaction) {
+        match (&self.interaction, &content_interaction) {
             (Some(interaction), mouse::Interaction::None) if cursor.is_over(layout.bounds()) => {
-                interaction
+                interaction.clone()
             }
             _ => content_interaction,
         }

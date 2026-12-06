@@ -253,7 +253,8 @@ where
                 self.last_mouse_interaction = Some(mouse_interaction);
             } else if self
                 .last_mouse_interaction
-                .is_some_and(|last_mouse_interaction| last_mouse_interaction != mouse_interaction)
+                .as_ref()
+                .is_some_and(|last_mouse_interaction| *last_mouse_interaction != mouse_interaction)
             {
                 shell.request_redraw();
             }

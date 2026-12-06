@@ -301,7 +301,7 @@ where
                 (cursor, mouse::Interaction::None)
             };
 
-            self.overlay = maybe_overlay.as_ref().map(|_| interaction);
+            self.overlay = maybe_overlay.as_ref().map(|_| interaction.clone());
 
             (base_cursor, event_statuses, interaction)
         } else {

@@ -285,7 +285,7 @@ pub fn main() -> Result<(), winit::error::EventLoopError> {
                             {
                                 // Update the mouse cursor
                                 if let Some(icon) =
-                                    iced_winit::conversion::mouse_interaction(mouse_interaction)
+                                    iced_winit::conversion::mouse_interaction(&mouse_interaction)
                                 {
                                     window.set_cursor(icon);
                                     window.set_cursor_visible(true);

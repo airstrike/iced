@@ -455,15 +455,20 @@ pub fn window_theme(mode: theme::Mode) -> Option<winit::window::Theme> {
 
 /// Converts a [`mouse::Interaction`] into a [`winit`] cursor icon.
 ///
+/// A [`mouse::Interaction::Custom`] cursor needs the event loop to become a
+/// native cursor (see [`custom_cursor`]), so it converts to the default icon.
+///
 /// [`winit`]: https://github.com/rust-windowing/winit
-pub fn mouse_interaction(interaction: mouse::Interaction) -> Option<winit::window::CursorIcon> {
+pub fn mouse_interaction(interaction: &mouse::Interaction) -> Option<winit::window::CursorIcon> {
     use mouse::Interaction;
 
     let icon = match interaction {
         Interaction::Hidden => {
             return None;
         }
-        Interaction::None | Interaction::Idle => winit::window::CursorIcon::Default,
+        Interaction::None | Interaction::Idle | Interaction::Custom(_) => {
+            winit::window::CursorIcon::Default
+        }
         Interaction::ContextMenu => winit::window::CursorIcon::ContextMenu,
         Interaction::Help => winit::window::CursorIcon::Help,
         Interaction::Pointer => winit::window::CursorIcon::Pointer,
@@ -522,6 +527,27 @@ pub fn modifiers(modifiers: winit::keyboard::ModifiersState) -> keyboard::Modifi
     result.set(keyboard::Modifiers::LOGO, modifiers.super_key());
 
     result
+}
+
+/// Converts a [`mouse::Icon`] into a [`winit`] custom cursor source.
+///
+/// The event loop turns the source into a native cursor with
+/// `create_custom_cursor`.
+///
+/// [`winit`]: https://github.com/rust-windowing/winit
+pub fn custom_cursor(
+    icon: &mouse::Icon,
+) -> Result<winit::window::CustomCursorSource, winit::window::BadImage> {
+    let size = icon.size();
+    let hotspot = icon.hotspot();
+
+    winit::window::CustomCursor::from_rgba(
+        icon.rgba(),
+        size.width,
+        size.height,
+        hotspot.x,
+        hotspot.y,
+    )
 }
 
 /// Converts a physical cursor position into a logical `Point`.
