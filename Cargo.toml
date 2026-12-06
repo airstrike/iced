@@ -249,7 +249,7 @@ wasmtimer = "0.4.2"
 web-sys = "0.3.104"
 web-time = "1.1"
 wgpu = { version = "30", default-features = false, features = ["std", "wgsl"] }
-winit = { git = "https://github.com/airstrike/winit.git", branch = "unified-titlebar", default-features = false, features = ["rwh_06"] }
+winit = { git = "https://github.com/airstrike/winit.git", branch = "dev", default-features = false, features = ["rwh_06"] }
 
 [workspace.lints.rust]
 rust_2018_idioms = { level = "deny", priority = -1 }
