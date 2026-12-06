@@ -192,7 +192,10 @@ fn native_edit_keeps_the_captured_window_and_is_disabled_without_one() {
         let crate::menu::branch::Entry::Item(item) = entry else {
             panic!("the Edit menu contains an item");
         };
-        assert_eq!(item.shortcut, Some(menu::Shortcut::new(modifiers, 'z').unwrap()));
+        assert_eq!(
+            item.shortcut,
+            Some(menu::Shortcut::new(modifiers, 'z').unwrap())
+        );
         item.callback.as_ref().unwrap().invoke();
     }
     assert_eq!(

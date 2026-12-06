@@ -29,7 +29,10 @@ impl Stops {
 
         let stops = Arc::make_mut(self.0.get_or_insert_with(Arc::default));
         let stop = ColorStop { offset, color };
-        if stops.last().is_none_or(|previous| previous.offset <= offset) {
+        if stops
+            .last()
+            .is_none_or(|previous| previous.offset <= offset)
+        {
             stops.push(stop);
         } else {
             let after = stops.partition_point(|previous| previous.offset <= offset);
@@ -58,7 +61,11 @@ impl Extend<ColorStop> for Stops {
         stops.push(first);
         stops.extend(incoming);
         if !stops[boundary..].is_sorted_by(|a, b| a.offset <= b.offset) {
-            stops.sort_by(|a, b| a.offset.partial_cmp(&b.offset).expect("validated finite offsets"));
+            stops.sort_by(|a, b| {
+                a.offset
+                    .partial_cmp(&b.offset)
+                    .expect("validated finite offsets")
+            });
         }
     }
 }
@@ -151,7 +158,10 @@ mod tests {
     #[test]
     fn editing_a_clone_preserves_the_original_stop_colors() {
         let original = Linear::new(0.).add_stop(0.5, Color::WHITE);
-        let changed = original.clone().add_stop(0.5, Color::BLACK).scale_alpha(0.5);
+        let changed = original
+            .clone()
+            .add_stop(0.5, Color::BLACK)
+            .scale_alpha(0.5);
         assert_eq!(
             original.stops.as_slice(),
             &[ColorStop {
