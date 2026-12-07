@@ -541,12 +541,13 @@ pub fn custom_cursor(
     let size = icon.size();
     let hotspot = icon.hotspot();
 
-    winit::window::CustomCursor::from_rgba(
+    winit::window::CustomCursor::from_rgba_scaled(
         icon.rgba(),
         size.width,
         size.height,
         hotspot.x,
         hotspot.y,
+        f64::from(icon.scale()),
     )
 }
 

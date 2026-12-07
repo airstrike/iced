@@ -18,6 +18,21 @@ pub fn from_rgba(
     size: Size<u16>,
     hotspot: Point<u16>,
 ) -> Result<Icon, Error> {
+    from_rgba_scaled(rgba, size, hotspot, 1.0)
+}
+
+/// Builds an [`Icon`] from RGBA pixels drawn at `scale` pixels per point.
+///
+/// The `size` and `hotspot` are in the image's pixels. The cursor shows at
+/// `size / scale` points, so an image drawn at twice its size with a scale of
+/// `2.0` stays sharp on a high-density screen. Platforms that can't scale a
+/// cursor show the image at its pixel size.
+pub fn from_rgba_scaled(
+    rgba: impl Into<Bytes>,
+    size: Size<u16>,
+    hotspot: Point<u16>,
+    scale: f32,
+) -> Result<Icon, Error> {
     let rgba = rgba.into();
 
     if !rgba.len().is_multiple_of(4) {
@@ -37,11 +52,16 @@ pub fn from_rgba(
         return Err(Error::HotspotOutOfBounds { size, hotspot });
     }
 
+    if !(scale.is_finite() && scale > 0.0) {
+        return Err(Error::InvalidScale);
+    }
+
     Ok(Icon {
         id: Id::unique(),
         rgba,
         size,
         hotspot,
+        scale,
     })
 }
 
@@ -54,6 +74,7 @@ pub struct Icon {
     rgba: Bytes,
     size: Size<u16>,
     hotspot: Point<u16>,
+    scale: f32,
 }
 
 impl Icon {
@@ -75,6 +96,11 @@ impl Icon {
     /// Returns the pixel of the [`Icon`] that points at the cursor position.
     pub fn hotspot(&self) -> Point<u16> {
         self.hotspot
+    }
+
+    /// Returns how many pixels of the [`Icon`] make up one point on screen.
+    pub fn scale(&self) -> f32 {
+        self.scale
     }
 }
 
@@ -110,6 +136,7 @@ impl fmt::Debug for Icon {
             .field("id", &self.id)
             .field("size", &self.size)
             .field("hotspot", &self.hotspot)
+            .field("scale", &self.scale)
             .finish_non_exhaustive()
     }
 }
@@ -166,6 +193,9 @@ pub enum Error {
         /// The provided hotspot.
         hotspot: Point<u16>,
     },
+    /// The scale isn't a finite number greater than zero.
+    #[error("The scale of a cursor must be a finite number greater than zero.")]
+    InvalidScale,
 }
 
 #[cfg(test)]
@@ -202,6 +232,37 @@ mod tests {
                 hotspot: Point::new(1, 0),
             })
         );
+    }
+
+    #[test]
+    fn from_rgba_scaled_keeps_pixels_and_scale() {
+        let icon = from_rgba_scaled(
+            vec![0; 64 * 64 * 4],
+            Size::new(64, 64),
+            Point::new(30, 2),
+            2.0,
+        )
+        .expect("pixels match the size");
+
+        assert_eq!(icon.size(), Size::new(64, 64));
+        assert_eq!(icon.hotspot(), Point::new(30, 2));
+        assert_eq!(icon.scale(), 2.0);
+        assert_eq!(
+            from_rgba(vec![0; 4], Size::new(1, 1), Point::new(0, 0))
+                .expect("valid")
+                .scale(),
+            1.0
+        );
+    }
+
+    #[test]
+    fn from_rgba_scaled_rejects_bad_scale() {
+        for scale in [0.0, -2.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(
+                from_rgba_scaled(vec![0; 4], Size::new(1, 1), Point::new(0, 0), scale).err(),
+                Some(Error::InvalidScale),
+            );
+        }
     }
 
     #[test]
