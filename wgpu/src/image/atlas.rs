@@ -75,6 +75,7 @@ impl Atlas {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let texture_view = texture.create_view(&wgpu::TextureViewDescriptor {
@@ -476,6 +477,7 @@ impl Atlas {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let amount_to_copy = self.layers.len() - amount;

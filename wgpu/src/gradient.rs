@@ -178,6 +178,7 @@ fn page(
         format: wgpu::TextureFormat::Rgba32Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let mut data = vec![[0.0f32; 4]; (width * height) as usize];
     encode_texels(stops, &mut data);
@@ -239,7 +240,7 @@ mod tests {
 
     #[test]
     fn consecutive_stop_pages_overlap_by_one_authored_stop() {
-        assert_eq!(ranges(4, 4).collect::<Vec<_>>(), [0..4]);
+        assert!(ranges(4, 4).eq(std::iter::once(0..4)));
         assert_eq!(ranges(5, 4).collect::<Vec<_>>(), [0..4, 3..5]);
         assert_eq!(ranges(10, 4).collect::<Vec<_>>(), [0..4, 3..7, 6..10]);
     }

@@ -101,6 +101,7 @@ pub fn main() -> Result<(), winit::error::EventLoopError> {
                                 memory_hints: wgpu::MemoryHints::MemoryUsage,
                                 trace: wgpu::Trace::Off,
                                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                                default_queue: wgpu::QueueDescriptor::default(),
                             })
                             .await
                             .expect("Request device");
@@ -110,7 +111,7 @@ pub fn main() -> Result<(), winit::error::EventLoopError> {
                                 .formats
                                 .iter()
                                 .copied()
-                                .find(wgpu::TextureFormat::is_srgb)
+                                .find(wgpu::TextureFormat::has_srgb_suffix)
                                 .or_else(|| capabilities.formats.first().copied())
                                 .expect("Get preferred format"),
                             adapter,
@@ -257,7 +258,7 @@ pub fn main() -> Result<(), winit::error::EventLoopError> {
                             }
 
                             // Submit the scene
-                            queue.submit([encoder.finish()]);
+                            let _ = queue.submit([encoder.finish()]);
 
                             // Draw iced on top
                             let mut interface = UserInterface::build(
@@ -303,7 +304,7 @@ pub fn main() -> Result<(), winit::error::EventLoopError> {
                             );
                             *cache = interface.into_cache();
 
-                            renderer.present(None, frame.texture.format(), &view, viewport);
+                            let _ = renderer.present(None, frame.texture.format(), &view, viewport);
 
                             // Present the frame
                             queue.present(frame);

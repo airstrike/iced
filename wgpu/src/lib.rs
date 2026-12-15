@@ -180,13 +180,14 @@ impl Renderer {
         encoder
     }
 
+    /// Submits a frame and returns its index when the backend supports waiting on it.
     pub fn present(
         &mut self,
         clear_color: Option<Color>,
         _format: wgpu::TextureFormat,
         frame: &wgpu::TextureView,
         viewport: &Viewport,
-    ) -> wgpu::SubmissionIndex {
+    ) -> Option<wgpu::SubmissionIndex> {
         let encoder = self.draw(clear_color, frame, viewport);
 
         self.staging_belt.finish();
@@ -243,6 +244,7 @@ impl Renderer {
                 | wgpu::TextureUsages::COPY_SRC
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -288,7 +290,7 @@ impl Renderer {
         slice.map_async(wgpu::MapMode::Read, |_| {});
 
         let _ = self.engine.device.poll(wgpu::PollType::Wait {
-            submission_index: Some(index),
+            submission_index: index,
             timeout: None,
         });
 
@@ -1093,6 +1095,7 @@ impl renderer::Headless for Renderer {
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
                 trace: wgpu::Trace::Off,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                default_queue: wgpu::QueueDescriptor::default(),
             })
             .await
             .ok()?;

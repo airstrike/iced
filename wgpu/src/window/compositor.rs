@@ -125,9 +125,9 @@ impl Compositor {
                 });
 
                 let format = if color::GAMMA_CORRECTION {
-                    formats.find(wgpu::TextureFormat::is_srgb)
+                    formats.find(wgpu::TextureFormat::has_srgb_suffix)
                 } else {
-                    formats.find(|format| !wgpu::TextureFormat::is_srgb(format))
+                    formats.find(|format| !format.has_srgb_suffix())
                 };
 
                 let format = format.or_else(|| {
@@ -188,6 +188,7 @@ impl Compositor {
                     memory_hints: wgpu::MemoryHints::MemoryUsage,
                     trace: wgpu::Trace::Off,
                     experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                    default_queue: wgpu::QueueDescriptor::default(),
                 })
                 .await;
 

@@ -35,6 +35,7 @@ pub fn wgpu_benchmark(c: &mut Criterion) {
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         trace: wgpu::Trace::Off,
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
+        default_queue: wgpu::QueueDescriptor::default(),
     }))
     .expect("request device");
 
@@ -117,6 +118,7 @@ fn benchmark<W>(
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     let texture_view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -146,7 +148,7 @@ fn benchmark<W>(
         let submission = renderer.present(Some(Color::BLACK), format, &texture_view, &viewport);
 
         let _ = device.poll(wgpu::PollType::Wait {
-            submission_index: Some(submission),
+            submission_index: submission,
             timeout: None,
         });
 

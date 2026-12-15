@@ -337,6 +337,7 @@ impl State {
                             | wgpu::TextureUsages::RENDER_ATTACHMENT
                             | wgpu::TextureUsages::COPY_SRC,
                         view_formats: &[],
+                        texture_binding_view_dimension: None,
                     })
                     .create_view(&wgpu::TextureViewDescriptor::default())
             };
@@ -458,6 +459,7 @@ impl primitive::Primitive for Surface {
                 format: self.compositor.format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             });
             let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("iced isolated layer backdrop"),
