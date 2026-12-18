@@ -55,34 +55,145 @@ impl Compositor {
         compatible_window: impl compositor::Window,
         shell: Shell,
     ) -> Result<Self, Error> {
-        let instance = wgpu::util::new_instance_with_webgpu_detection(wgpu::InstanceDescriptor {
-            backends: settings.backends,
-            flags: if cfg!(feature = "strict-assertions") {
-                wgpu::InstanceFlags::debugging()
-            } else {
-                wgpu::InstanceFlags::empty()
-            },
-            ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display))
-        })
-        .await;
-
         log::info!("{settings:#?}");
 
-        #[cfg(not(target_arch = "wasm32"))]
-        if log::max_level() >= log::LevelFilter::Info {
-            let available_adapters: Vec<_> = instance
-                .enumerate_adapters(settings.backends)
-                .await
-                .iter()
-                .map(wgpu::Adapter::get_info)
-                .collect();
-            log::info!("Available adapters: {available_adapters:#?}");
+        #[cfg(all(target_arch = "wasm32", feature = "webgl"))]
+        {
+            Self::request_web(settings, display, compatible_window, shell).await
         }
 
-        #[allow(unsafe_code)]
-        let compatible_surface = instance
-            .create_surface(wgpu::SurfaceTarget::Window(Box::new(compatible_window)))
-            .ok();
+        #[cfg(not(all(target_arch = "wasm32", feature = "webgl")))]
+        {
+            let instance =
+                wgpu::util::new_instance_with_webgpu_detection(wgpu::InstanceDescriptor {
+                    backends: settings.backends,
+                    flags: if cfg!(feature = "strict-assertions") {
+                        wgpu::InstanceFlags::debugging()
+                    } else {
+                        wgpu::InstanceFlags::empty()
+                    },
+                    ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display))
+                })
+                .await;
+
+            #[cfg(not(target_arch = "wasm32"))]
+            if log::max_level() >= log::LevelFilter::Info {
+                let available_adapters: Vec<_> = instance
+                    .enumerate_adapters(settings.backends)
+                    .await
+                    .iter()
+                    .map(wgpu::Adapter::get_info)
+                    .collect();
+                log::info!("Available adapters: {available_adapters:#?}");
+            }
+
+            let parts = Self::connect(
+                &instance,
+                &settings,
+                wgpu::SurfaceTarget::Window(Box::new(compatible_window)),
+            )
+            .await?;
+
+            Ok(Self::finish(instance, parts, settings, shell))
+        }
+    }
+
+    /// Requests a [`Compositor`] on the web: WebGPU, then WebGL2.
+    #[cfg(all(target_arch = "wasm32", feature = "webgl"))]
+    async fn request_web(
+        settings: Settings,
+        display: impl compositor::Display,
+        compatible_window: impl compositor::Window,
+        shell: Shell,
+    ) -> Result<Self, Error> {
+        // A failed attempt must leave the application's canvas free for the
+        // CPU renderer's 2D context. A WebGPU adapter works with any canvas,
+        // so it is probed on a spare one. A WebGL adapter is bound to the
+        // canvas its context came from, so WebGL is set up on a spare canvas
+        // first and, once that works, again on the application's.
+        let flags = if cfg!(feature = "strict-assertions") {
+            wgpu::InstanceFlags::debugging()
+        } else {
+            wgpu::InstanceFlags::empty()
+        };
+
+        let mut error = Error::NoAdapterFound(format!("{:?}", settings.backends));
+
+        if settings.backends.contains(wgpu::Backends::BROWSER_WEBGPU)
+            && wgpu::util::is_browser_webgpu_supported().await
+        {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::BROWSER_WEBGPU,
+                flags,
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            });
+
+            match Self::connect(&instance, &settings, wgpu::SurfaceTarget::Canvas(spare()?)).await {
+                Ok(parts) => return Ok(Self::finish(instance, parts, settings, shell)),
+                Err(webgpu) => {
+                    log::warn!("WebGPU failed: {webgpu}");
+                    error = webgpu;
+                }
+            }
+        }
+
+        if !settings.backends.contains(wgpu::Backends::GL) {
+            return Err(error);
+        }
+
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::GL,
+            flags,
+            ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display))
+        });
+
+        let probe = Self::connect(&instance, &settings, wgpu::SurfaceTarget::Canvas(spare()?))
+            .await
+            .inspect_err(|webgl| log::warn!("WebGL failed: {webgl}"))?;
+        drop(probe);
+
+        let parts = Self::connect(
+            &instance,
+            &settings,
+            wgpu::SurfaceTarget::Window(Box::new(compatible_window)),
+        )
+        .await?;
+
+        Ok(Self::finish(instance, parts, settings, shell))
+    }
+
+    fn finish(
+        instance: wgpu::Instance,
+        (adapter, format, alpha_mode, usage, device, queue): Parts,
+        settings: Settings,
+        shell: Shell,
+    ) -> Self {
+        let engine = Engine::new(
+            &adapter,
+            device,
+            queue,
+            format,
+            settings.antialiasing,
+            shell,
+        );
+
+        Compositor {
+            instance,
+            adapter,
+            format,
+            alpha_mode,
+            usage,
+            engine,
+            settings,
+        }
+    }
+
+    async fn connect(
+        instance: &wgpu::Instance,
+        settings: &Settings,
+        target: wgpu::SurfaceTarget<'static>,
+    ) -> Result<Parts, Error> {
+        let compatible_surface = instance.create_surface(target).ok();
 
         let power_preference = match settings.power_preference {
             backend::PowerPreference::None => wgpu::PowerPreference::None,
@@ -194,24 +305,7 @@ impl Compositor {
 
             match result {
                 Ok((device, queue)) => {
-                    let engine = Engine::new(
-                        &adapter,
-                        device,
-                        queue,
-                        format,
-                        settings.antialiasing,
-                        shell,
-                    );
-
-                    return Ok(Compositor {
-                        instance,
-                        adapter,
-                        format,
-                        alpha_mode,
-                        usage,
-                        engine,
-                        settings,
-                    });
+                    return Ok((adapter, format, alpha_mode, usage, device, queue));
                 }
                 Err(error) => {
                     errors.push((required_limits, error));
@@ -221,6 +315,26 @@ impl Compositor {
 
         Err(Error::RequestDeviceFailed(errors))
     }
+}
+
+type Parts = (
+    wgpu::Adapter,
+    wgpu::TextureFormat,
+    wgpu::CompositeAlphaMode,
+    wgpu::TextureUsages,
+    wgpu::Device,
+    wgpu::Queue,
+);
+
+#[cfg(all(target_arch = "wasm32", feature = "webgl"))]
+fn spare() -> Result<wgpu::web_sys::HtmlCanvasElement, Error> {
+    use wgpu::web_sys::wasm_bindgen::JsCast;
+
+    wgpu::web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.create_element("canvas").ok())
+        .and_then(|element| element.dyn_into().ok())
+        .ok_or(Error::IncompatibleSurface)
 }
 
 /// Creates a [`Compositor`] with the given [`Settings`] and window.
