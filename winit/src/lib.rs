@@ -33,6 +33,8 @@ mod cursor;
 mod error;
 mod menu;
 mod proxy;
+#[cfg(target_arch = "wasm32")]
+mod web_input;
 mod window;
 
 pub use clipboard::Clipboard;
@@ -210,10 +212,52 @@ where
                 winit::event::WindowEvent::Resized(_) | winit::event::WindowEvent::Moved(_)
             );
 
+            #[cfg(target_arch = "wasm32")]
+            use winit::event;
+
+            #[cfg(target_arch = "wasm32")]
+            let input_gesture = matches!(
+                &event,
+                event::WindowEvent::Touch(event::Touch {
+                    phase: event::TouchPhase::Ended,
+                    ..
+                }) | event::WindowEvent::MouseInput {
+                    state: event::ElementState::Released,
+                    ..
+                } | event::WindowEvent::KeyboardInput {
+                    event: event::KeyEvent {
+                        state: event::ElementState::Pressed,
+                        ..
+                    },
+                    ..
+                }
+            );
+
             self.process_event(
                 event_loop,
                 Event::EventLoopAwakened(winit::event::Event::WindowEvent { window_id, event }),
             );
+
+            #[cfg(target_arch = "wasm32")]
+            if input_gesture {
+                // winit web emits redraws before AboutToWait. Settle this input
+                // batch, including newly opened dialogs, then collect its IME
+                // request while the DOM user gesture is still on the stack.
+                // The original pointer/key event is never dispatched twice.
+                web_input::gesture(|| {
+                    self.process_event(
+                        event_loop,
+                        Event::EventLoopAwakened(event::Event::AboutToWait),
+                    );
+                    self.process_event(
+                        event_loop,
+                        Event::EventLoopAwakened(event::Event::WindowEvent {
+                            window_id,
+                            event: event::WindowEvent::RedrawRequested,
+                        }),
+                    );
+                });
+            }
 
             // TODO: Remove when unnecessary
             // On Windows, we emulate an `AboutToWait` event after every `Resized` event

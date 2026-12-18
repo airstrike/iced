@@ -23,6 +23,10 @@ use crate::core::{
 use crate::cursor;
 use crate::graphics::Compositor;
 use crate::program::{self, Program};
+#[cfg(target_arch = "wasm32")]
+use crate::{runtime, web_input};
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::WindowExtWebSys;
 
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::monitor::MonitorHandle;
@@ -74,9 +78,28 @@ where
         let surface_size = state.physical_size();
         let surface_version = state.surface_version();
 
-        compositor.configure_surface(&mut surface, surface_size.width, surface_size.height);
+        // A web canvas can report 0x0 before its ResizeObserver runs, and a
+        // surface can't be configured with no area.
+        if surface_size.width > 0 && surface_size.height > 0 {
+            compositor.configure_surface(&mut surface, surface_size.width, surface_size.height);
+        }
 
         let renderer = compositor.create_renderer(renderer_settings);
+
+        #[cfg(target_arch = "wasm32")]
+        let web_input = {
+            let proxy = proxy.clone();
+            window.canvas().and_then(|canvas| {
+                web_input::Input::new(canvas, move |event| {
+                    proxy.send_action(runtime::Action::Event {
+                        window: id,
+                        event: core::Event::InputMethod(event),
+                    });
+                })
+                .map_err(|error| log::warn!("Could not initialize web input: {error:?}"))
+                .ok()
+            })
+        };
 
         let waker = shell::Waker::new(move || {
             proxy.send_action(iced_runtime::Action::Event {
@@ -106,6 +129,8 @@ where
                 },
                 preedit: None,
                 ime_state: None,
+                #[cfg(target_arch = "wasm32")]
+                web_input,
                 last_frame: None,
                 frame_burst: 0,
             },
@@ -224,6 +249,8 @@ where
     frame_clock: FrameClock,
     preedit: Option<Preedit<P::Renderer>>,
     ime_state: Option<(Rectangle, input_method::Purpose)>,
+    #[cfg(target_arch = "wasm32")]
+    web_input: Option<web_input::Input>,
     last_frame: Option<Instant>,
     frame_burst: usize,
 }
@@ -319,7 +346,14 @@ where
     pub fn clipboard_owner(&self) -> Option<crate::clipboard::Owner> {
         use winit::platform::web::WindowExtWebSys;
 
-        self.raw.canvas().map(crate::clipboard::Owner::new)
+        self.raw.canvas().map(|canvas| {
+            let owner = crate::clipboard::Owner::new(canvas);
+
+            match &self.web_input {
+                Some(input) => owner.with_input_method(input.element().clone().into()),
+                None => owner,
+            }
+        })
     }
 
     pub fn configure_surface(&mut self, compositor: &mut C) {
@@ -436,6 +470,10 @@ where
     }
 
     fn enable_ime(&mut self, cursor: Rectangle, purpose: input_method::Purpose) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(input) = &mut self.web_input {
+            input.enable(cursor, purpose);
+        }
         if self.ime_state.is_none() {
             self.raw.set_ime_allowed(true);
         }
@@ -452,6 +490,10 @@ where
     }
 
     fn disable_ime(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(input) = &mut self.web_input {
+            input.disable();
+        }
         if self.ime_state.is_some() {
             self.raw.set_ime_allowed(false);
             self.ime_state = None;
