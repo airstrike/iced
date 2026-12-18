@@ -1,8 +1,11 @@
 //! Operate on widgets that have text.
 use crate::Point;
+use crate::Rectangle;
 use crate::Vector;
 use crate::text::{Fragment, Target};
 use crate::widget::operation::{Operation, Outcome};
+
+use std::ops::Range;
 
 /// The internal state of a widget that has text.
 pub trait Text {
@@ -25,6 +28,22 @@ pub trait Text {
     ///
     // TODO: Make immutable
     fn copy(&mut self) -> Option<String>;
+
+    /// Marks the given byte ranges of [`Text::text`], replacing any marks;
+    /// `active` is the index of the range to tell apart from the others.
+    ///
+    /// Returns the bounds of the active range in layout coordinates, if
+    /// it was marked.
+    fn mark(&mut self, ranges: &[Range<usize>], active: Option<usize>) -> Option<Rectangle> {
+        let _ = (ranges, active);
+        None
+    }
+
+    /// Selects the given byte range of [`Text::text`], if the text can be
+    /// selected.
+    fn select_range(&mut self, range: Range<usize>) {
+        let _ = range;
+    }
 }
 
 impl Text for String {

@@ -26,7 +26,7 @@ use crate::layout;
 use crate::mouse;
 use crate::renderer;
 use crate::text::paragraph::{self, Paragraph};
-use crate::text::{self, Target};
+use crate::text::{self, Target, mark};
 use crate::widget;
 use crate::widget::operation;
 use crate::widget::tree::{self, Tree};
@@ -34,6 +34,8 @@ use crate::window;
 use crate::{
     Color, Em, Event, Font, Layout, Length, Pixels, Point, Rectangle, Size, Theme, Widget,
 };
+
+use std::ops::Range;
 
 pub use text::{Alignment, Ellipsis, LineHeight, Position, Shaping, Wrapping};
 
@@ -322,6 +324,13 @@ where
         let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
         let style = theme.style(&self.class);
 
+        draw_marks(
+            renderer,
+            layout.bounds(),
+            state.paragraph.raw(),
+            theme.marks(),
+        );
+
         draw(
             renderer,
             defaults,
@@ -400,6 +409,13 @@ where
     ) {
         let state = tree.state.downcast_ref::<State<Renderer::Paragraph>>();
         let style = theme.style(&Theme::default());
+
+        draw_marks(
+            renderer,
+            layout.bounds(),
+            state.paragraph.raw(),
+            theme.marks(),
+        );
 
         draw(
             renderer,
@@ -488,6 +504,26 @@ impl<P: Paragraph> operation::Text for Operand<'_, P> {
 
     fn copy(&mut self) -> Option<String> {
         self.paragraph.raw_mut().copy()
+    }
+
+    fn mark(&mut self, ranges: &[Range<usize>], active: Option<usize>) -> Option<Rectangle> {
+        self.paragraph.raw_mut().mark(ranges, active);
+
+        let anchor = self.layout.bounds().anchor(
+            self.paragraph.min_bounds(),
+            self.paragraph.align_x(),
+            self.paragraph.align_y(),
+        );
+
+        mark::active(self.paragraph.raw().marks()).map(|bounds| bounds + (anchor - Point::ORIGIN))
+    }
+
+    fn select_range(&mut self, range: Range<usize>) {
+        if !self.selectable {
+            return;
+        }
+
+        self.paragraph.raw_mut().select_range(range);
     }
 }
 
@@ -649,6 +685,43 @@ pub fn draw<Renderer>(
     }
 }
 
+/// Draws the marks of a paragraph laid out in `bounds`, as a find bar
+/// marks its matches, before the paragraph itself is drawn.
+pub fn draw_marks<Renderer>(
+    renderer: &mut Renderer,
+    bounds: Rectangle,
+    paragraph: &Renderer::Paragraph,
+    style: mark::Style,
+) where
+    Renderer: text::Renderer,
+{
+    let marks = paragraph.marks();
+
+    if marks.is_empty() {
+        return;
+    }
+
+    let translation = bounds.anchor(
+        paragraph.min_bounds(),
+        paragraph.align_x(),
+        paragraph.align_y(),
+    ) - Point::ORIGIN;
+
+    for mark in marks {
+        renderer.fill_quad(
+            renderer::Quad {
+                bounds: mark.bounds + translation,
+                ..renderer::Quad::default()
+            },
+            if mark.active {
+                style.active
+            } else {
+                style.color
+            },
+        );
+    }
+}
+
 impl<'a, Theme> From<&'a str> for Text<'a, Theme>
 where
     Theme: Catalog + 'a,
@@ -685,6 +758,11 @@ pub trait Catalog: Sized {
 
     /// The global selection [`Color`].
     fn selection(&self) -> Color;
+
+    /// The colors of marked text, as a find bar marks its matches.
+    fn marks(&self) -> mark::Style {
+        mark::Style::default()
+    }
 }
 
 /// A styling function for a [`Text`].

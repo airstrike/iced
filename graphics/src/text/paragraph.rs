@@ -3,12 +3,13 @@ use crate::core;
 use crate::core::alignment;
 use crate::core::font;
 use crate::core::text::{
-    Alignment, Decoration, Ellipsis, Hit, LineHeight, Shaping, Span, Target, Text, Wrapping,
+    Alignment, Decoration, Ellipsis, Hit, LineHeight, Mark, Shaping, Span, Target, Text, Wrapping,
 };
 use crate::core::{Em, Font, Padding, Pixels, Point, Rectangle, Size};
 use crate::text;
 
 use std::fmt;
+use std::ops::Range;
 use std::sync::{self, Arc};
 
 /// A bunch of text.
@@ -34,6 +35,10 @@ struct Internal {
     hint: bool,
     hint_factor: f32,
     selection: Option<Selection>,
+    marked: Vec<Marked>,
+    marks: Vec<Mark>,
+    marked_ranges: Vec<Range<usize>>,
+    marked_active: Option<usize>,
     last_click: Option<Point>,
 }
 
@@ -42,6 +47,65 @@ struct Selection {
     start: cosmic_text::Cursor,
     end: cosmic_text::Cursor,
     regions: Vec<Rectangle>,
+}
+
+#[derive(Clone, Copy)]
+struct Marked {
+    start: cosmic_text::Cursor,
+    end: cosmic_text::Cursor,
+    active: bool,
+}
+
+impl Marked {
+    fn new(buffer: &cosmic_text::Buffer, range: &Range<usize>, active: bool) -> Self {
+        Self {
+            start: cursor(buffer, range.start, cosmic_text::Affinity::After),
+            end: cursor(buffer, range.end, cosmic_text::Affinity::Before),
+            active,
+        }
+    }
+}
+
+/// The cursor at a byte `offset` of the buffer's text, its lines joined by
+/// their endings.
+fn cursor(
+    buffer: &cosmic_text::Buffer,
+    offset: usize,
+    affinity: cosmic_text::Affinity,
+) -> cosmic_text::Cursor {
+    let mut start = 0;
+    let last = buffer.lines.len().saturating_sub(1);
+
+    for (line, buffer_line) in buffer.lines.iter().enumerate() {
+        let text = buffer_line.text();
+        let end = start + text.len() + buffer_line.ending().as_str().len();
+
+        if offset < end || line == last {
+            return cosmic_text::Cursor {
+                line,
+                index: text.floor_char_boundary(offset.saturating_sub(start).min(text.len())),
+                affinity,
+            };
+        }
+
+        start = end;
+    }
+
+    cosmic_text::Cursor::default()
+}
+
+fn marks(buffer: &cosmic_text::Buffer, marked: &[Marked]) -> Vec<Mark> {
+    marked
+        .iter()
+        .flat_map(|marked| {
+            text::regions(buffer, marked.start, marked.end)
+                .into_iter()
+                .map(|bounds| Mark {
+                    bounds,
+                    active: marked.active,
+                })
+        })
+        .collect()
 }
 
 impl Paragraph {
@@ -151,6 +215,10 @@ impl core::text::Paragraph for Paragraph {
             overflow,
             version: font_system.version(),
             selection: None,
+            marked: Vec::new(),
+            marks: Vec::new(),
+            marked_ranges: Vec::new(),
+            marked_active: None,
             last_click: None,
             letter_spacing: text.letter_spacing,
             font_features: text.font_features,
@@ -273,6 +341,10 @@ impl core::text::Paragraph for Paragraph {
             overflow,
             version: font_system.version(),
             selection: None,
+            marked: Vec::new(),
+            marks: Vec::new(),
+            marked_ranges: Vec::new(),
+            marked_active: None,
             last_click: None,
             letter_spacing: text.letter_spacing,
             font_features: text.font_features,
@@ -306,6 +378,10 @@ impl core::text::Paragraph for Paragraph {
                 end,
                 regions: text::regions(&paragraph.buffer, start, end),
             });
+        }
+
+        if !paragraph.marked.is_empty() {
+            paragraph.marks = marks(&paragraph.buffer, &paragraph.marked);
         }
     }
 
@@ -643,6 +719,51 @@ impl core::text::Paragraph for Paragraph {
             .unwrap_or_default()
     }
 
+    fn mark(&mut self, ranges: &[Range<usize>], active: Option<usize>) {
+        // Marking it as it is must not clone a shared paragraph: a find
+        // bar marks every paragraph again on each search.
+        let internal = self.internal();
+        let active = active.filter(|_| !ranges.is_empty());
+
+        if internal.marked_ranges == ranges && internal.marked_active == active {
+            return;
+        }
+
+        let paragraph = Arc::make_mut(&mut self.0);
+        paragraph.marked_ranges = ranges.to_vec();
+        paragraph.marked_active = active;
+
+        paragraph.marked = ranges
+            .iter()
+            .enumerate()
+            .filter(|(_, range)| range.start < range.end)
+            .map(|(i, range)| Marked::new(&paragraph.buffer, range, Some(i) == active))
+            .collect();
+
+        paragraph.marks = marks(&paragraph.buffer, &paragraph.marked);
+    }
+
+    fn marks(&self) -> &[Mark] {
+        &self.internal().marks
+    }
+
+    fn select_range(&mut self, range: Range<usize>) {
+        let paragraph = Arc::make_mut(&mut self.0);
+
+        if range.start >= range.end {
+            paragraph.selection = None;
+            return;
+        }
+
+        let Marked { start, end, .. } = Marked::new(&paragraph.buffer, &range, false);
+
+        paragraph.selection = Some(Selection {
+            start,
+            end,
+            regions: text::regions(&paragraph.buffer, start, end),
+        });
+    }
+
     fn copy(&mut self) -> Option<String> {
         use cosmic_text::Edit;
 
@@ -775,6 +896,10 @@ impl Default for Internal {
             hint: false,
             hint_factor: 1.0,
             selection: None,
+            marked: Vec::new(),
+            marks: Vec::new(),
+            marked_ranges: Vec::new(),
+            marked_active: None,
             last_click: None,
         }
     }
@@ -835,6 +960,60 @@ mod tests {
         };
 
         Paragraph::with_spans(text)
+    }
+
+    #[test]
+    fn marks_follow_byte_ranges_across_lines_and_spans() {
+        let paragraph_of = |spans: &[Span<'_, ()>]| {
+            let mut paragraph = rich_paragraph(spans);
+            // "find" in the first line, then "the end" across the line break.
+            paragraph.mark(&[11..15, 21..28], Some(1));
+            paragraph
+        };
+
+        let plain = paragraph_of(&[Span::new(
+            "marks that find
+the end",
+        )]);
+        let split = paragraph_of(&[
+            Span::new("marks that fi"),
+            Span::new("nd\nthe "),
+            Span::new("end"),
+        ]);
+
+        for paragraph in [&plain, &split] {
+            let marks = paragraph.marks();
+            let lines: Vec<f32> = marks.iter().map(|mark| mark.bounds.y).collect();
+
+            assert_eq!(marks.iter().filter(|mark| !mark.active).count(), 1);
+            assert!(marks.iter().filter(|mark| mark.active).count() >= 1);
+            assert!(lines.iter().any(|y| *y > lines[0]), "{marks:?}");
+        }
+
+        assert_eq!(plain.marks(), split.marks());
+    }
+
+    #[test]
+    fn marking_a_paragraph_as_it_is_keeps_it_shared() {
+        let mut paragraph = rich_paragraph(&[Span::new("shared")]);
+        let shared = paragraph.clone();
+
+        paragraph.mark(&[], None);
+        assert!(Arc::ptr_eq(&paragraph.0, &shared.0));
+
+        paragraph.mark(&[0..3], Some(0));
+        let marked = paragraph.clone();
+        paragraph.mark(&[0..3], Some(0));
+        assert!(Arc::ptr_eq(&paragraph.0, &marked.0));
+    }
+
+    #[test]
+    fn select_range_selects_the_bytes_it_names() {
+        let mut paragraph = rich_paragraph(&[Span::new("copy this word")]);
+
+        paragraph.select_range(5..9);
+
+        assert_eq!(paragraph.copy().as_deref(), Some("this"));
     }
 
     #[test]

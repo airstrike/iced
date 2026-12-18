@@ -484,6 +484,8 @@ where
             .state
             .downcast_ref::<text::paragraph::Plain<Renderer::Paragraph>>();
 
+        crate::text::draw_marks(renderer, label_layout.bounds(), state.raw(), theme.marks());
+
         crate::text::draw(
             renderer,
             defaults,
@@ -590,6 +592,11 @@ pub trait Catalog: Sized {
 
     /// The global selection [`Color`].
     fn selection(&self) -> Color;
+
+    /// The colors of marked text, as a find bar marks its matches.
+    fn marks(&self) -> text::mark::Style {
+        text::mark::Style::default()
+    }
 }
 
 /// A styling function for a [`Checkbox`].

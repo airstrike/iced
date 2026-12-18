@@ -2,10 +2,12 @@
 use crate::alignment;
 use crate::font;
 use crate::text::{
-    Alignment, Decoration, Difference, Ellipsis, Hit, LineHeight, Shaping, Span, Target, Text,
-    Wrapping,
+    Alignment, Decoration, Difference, Ellipsis, Hit, LineHeight, Mark, Shaping, Span, Target,
+    Text, Wrapping,
 };
 use crate::{Em, Font, Pixels, Point, Rectangle, Size};
+
+use std::ops::Range;
 
 /// A text paragraph.
 pub trait Paragraph: Sized + Default {
@@ -107,6 +109,25 @@ pub trait Paragraph: Sized + Default {
     ///
     // TODO: Make immutable
     fn copy(&mut self) -> Option<String>;
+
+    /// Marks the given byte ranges of its text, replacing any it had;
+    /// `active` is the index of the range to tell apart from the others.
+    ///
+    /// A find bar marks its matches this way. The ranges index the text
+    /// the [`Paragraph`] was created with, its spans joined in order.
+    fn mark(&mut self, ranges: &[Range<usize>], active: Option<usize>) {
+        let _ = (ranges, active);
+    }
+
+    /// Returns the regions of the marked text of the [`Paragraph`].
+    fn marks(&self) -> &[Mark] {
+        &[]
+    }
+
+    /// Selects the given byte range of its text.
+    fn select_range(&mut self, range: Range<usize>) {
+        let _ = range;
+    }
 
     /// The bounds of the given `decoration` line for the span at `index`,
     /// one rectangle per line the span occupies. Empty by default.

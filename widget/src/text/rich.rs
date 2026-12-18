@@ -16,6 +16,8 @@ use crate::core::{
     Vector, Widget,
 };
 
+use std::ops::Range;
+
 /// A bunch of [`Rich`] text.
 pub struct Rich<'a, Link, Message, Theme = crate::Theme>
 where
@@ -363,6 +365,8 @@ where
             has_decorations |= span.underline || span.strikethrough;
         }
 
+        text::draw_marks(renderer, layout.bounds(), &state.paragraph, theme.marks());
+
         text::draw(
             renderer,
             defaults,
@@ -557,6 +561,32 @@ where
 
             fn copy(&mut self) -> Option<String> {
                 self.state.paragraph.copy()
+            }
+
+            fn mark(
+                &mut self,
+                ranges: &[Range<usize>],
+                active: Option<usize>,
+            ) -> Option<Rectangle> {
+                self.state.paragraph.mark(ranges, active);
+
+                let paragraph = &self.state.paragraph;
+                let anchor = self.layout.bounds().anchor(
+                    paragraph.min_bounds(),
+                    paragraph.align_x(),
+                    paragraph.align_y(),
+                );
+
+                core::text::mark::active(paragraph.marks())
+                    .map(|bounds| bounds + (anchor - Point::ORIGIN))
+            }
+
+            fn select_range(&mut self, range: Range<usize>) {
+                if !self.selectable {
+                    return;
+                }
+
+                self.state.paragraph.select_range(range);
             }
         }
 

@@ -3,6 +3,7 @@
 pub mod editor;
 pub mod highlighter;
 pub mod input;
+pub mod mark;
 pub mod paragraph;
 pub mod parser;
 pub mod rich_editor;
@@ -10,6 +11,7 @@ pub mod rich_editor;
 pub use editor::Editor;
 pub use highlighter::Highlighter;
 pub use input::Input;
+pub use mark::Mark;
 pub use paragraph::Paragraph;
 pub use parser::Parser;
 
