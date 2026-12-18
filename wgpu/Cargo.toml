@@ -34,6 +34,7 @@ iced_graphics.workspace = true
 
 bitflags.workspace = true
 bytemuck.workspace = true
+concurrent-queue.workspace = true
 futures.workspace = true
 cryoglyph.workspace = true
 log.workspace = true

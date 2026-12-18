@@ -2472,6 +2472,7 @@ version = "0.15.0-dev"
 dependencies = [
  "bitflags",
  "bytemuck",
+ "concurrent-queue",
  "cryoglyph",
  "futures",
  "guillotiere 0.6.2",

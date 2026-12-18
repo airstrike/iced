@@ -1,3 +1,4 @@
+use crate::belt::StagingBelt;
 use crate::core::svg;
 use crate::core::{Color, Size};
 use crate::image::atlas::{self, Atlas};
@@ -95,7 +96,7 @@ impl Cache {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         handle: &svg::Handle,
         color: Option<Color>,
         size: Size<u32>,

@@ -1,6 +1,7 @@
 mod gradient;
 mod solid;
 
+use crate::belt::StagingBelt;
 use gradient::Gradient;
 use solid::Solid;
 
@@ -68,7 +69,7 @@ impl State {
         &mut self,
         pipeline: &Pipeline,
         device: &wgpu::Device,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         encoder: &mut wgpu::CommandEncoder,
         quads: &Batch,
         transformation: Transformation,
@@ -214,7 +215,7 @@ impl Layer {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         quads: &Batch,
         transformation: Transformation,
         scale: f32,
@@ -237,7 +238,7 @@ impl Layer {
     pub fn update(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         transformation: Transformation,
         scale: f32,
     ) {

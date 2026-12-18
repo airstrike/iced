@@ -1,3 +1,4 @@
+use crate::belt::StagingBelt;
 use std::marker::PhantomData;
 use std::num::NonZeroU64;
 use std::ops::RangeBounds;
@@ -64,7 +65,7 @@ impl<T: bytemuck::Pod> Buffer<T> {
     pub fn write(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         offset: usize,
         contents: &[T],
     ) -> usize {

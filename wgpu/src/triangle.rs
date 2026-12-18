@@ -2,6 +2,7 @@
 mod msaa;
 
 use crate::Buffer;
+use crate::belt::StagingBelt;
 use crate::core::{Point, Rectangle, Size, Transformation, Vector};
 use crate::graphics::Antialiasing;
 use crate::graphics::mesh::{self, Mesh};
@@ -58,7 +59,7 @@ impl Storage {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         solid: &solid::Pipeline,
         gradient: &gradient::Pipeline,
         cache: &mesh::Cache,
@@ -153,7 +154,7 @@ impl State {
         &mut self,
         pipeline: &Pipeline,
         device: &wgpu::Device,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         encoder: &mut wgpu::CommandEncoder,
         items: &[Item],
         scale: Transformation,
@@ -362,7 +363,7 @@ impl Layer {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         solid: &solid::Pipeline,
         gradient: &gradient::Pipeline,
         meshes: &[Mesh],

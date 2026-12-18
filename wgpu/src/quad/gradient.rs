@@ -1,4 +1,5 @@
 use crate::Buffer;
+use crate::belt::StagingBelt;
 use crate::graphics::gradient;
 use crate::quad::{self, Quad};
 
@@ -48,7 +49,7 @@ impl Layer {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         instances: &[Gradient],
         tables: &crate::gradient::Tables,
     ) {

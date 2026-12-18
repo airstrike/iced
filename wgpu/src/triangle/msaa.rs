@@ -1,3 +1,4 @@
+use crate::belt::StagingBelt;
 use crate::core::{Size, Transformation};
 use crate::graphics;
 
@@ -294,7 +295,7 @@ impl State {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         pipeline: &Pipeline,
         region_size: Size<u32>,
     ) -> Transformation {

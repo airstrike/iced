@@ -8,6 +8,7 @@ pub use allocation::Allocation;
 pub use entry::Entry;
 pub use layer::Layer;
 
+use crate::belt::StagingBelt;
 use allocator::Allocator;
 
 pub const DEFAULT_SIZE: u32 = 2048;
@@ -111,7 +112,7 @@ impl Atlas {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         width: u32,
         height: u32,
         pixels: &[u8],
@@ -310,7 +311,7 @@ impl Atlas {
         offset: usize,
         allocation: &Allocation,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
     ) {
         let (x, y) = allocation.position();
         let Size { width, height } = allocation.size();

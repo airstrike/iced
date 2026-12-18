@@ -10,6 +10,7 @@ mod raster;
 mod vector;
 
 use crate::Buffer;
+use crate::belt::StagingBelt;
 use crate::core::border;
 use crate::core::{Rectangle, Size, Transformation};
 use crate::graphics::Shell;
@@ -206,7 +207,7 @@ impl State {
         &mut self,
         pipeline: &Pipeline,
         device: &wgpu::Device,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         encoder: &mut wgpu::CommandEncoder,
         cache: &mut Cache,
         images: &Batch,
@@ -468,7 +469,7 @@ impl Layer {
         &mut self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
-        belt: &mut wgpu::util::StagingBelt,
+        belt: &mut StagingBelt,
         transformation: Transformation,
         nearest: &[Instance],
         linear: &[Instance],
