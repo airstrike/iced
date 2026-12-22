@@ -157,19 +157,20 @@ impl Cache {
                     log::warn!("SVG rendering for {handle:?} panicked: {error:?}");
                 }
 
-                let mut rgba = img.take();
+                // The shader expects straight alpha, while `resvg` premultiplies.
+                let rgba = match color {
+                    Some([r, g, b, _]) => {
+                        let mut rgba = img.take();
+                        let (chunks, _) = rgba.as_chunks_mut::<4>();
 
-                if let Some(color) = color {
-                    let (chunks, _) = rgba.as_chunks_mut::<4>();
-
-                    for [r, g, b, a] in chunks {
-                        if *a > 0 {
-                            *r = color[0];
-                            *g = color[1];
-                            *b = color[2];
+                        for chunk in chunks {
+                            chunk[..3].copy_from_slice(&[r, g, b]);
                         }
+
+                        rgba
                     }
-                }
+                    None => img.take_demultiplied(),
+                };
 
                 let allocation =
                     atlas.upload(device, encoder, belt, size.width, size.height, &rgba)?;
