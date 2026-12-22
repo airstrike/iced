@@ -15,6 +15,13 @@ struct GradientStop {
     offset: f32,
 }
 
+struct GradientSample {
+    // Straight, linear-light RGBA.
+    color: vec4<f32>,
+    // Whether the color changes around the sampled point.
+    varies: bool,
+}
+
 fn gradient_texel(index: u32) -> vec4<f32> {
     let width = textureDimensions(gradient_table).x;
     return textureLoad(gradient_table, vec2<i32>(i32(index % width), i32(index / width)), 0);
@@ -42,14 +49,15 @@ fn gradient_offset(point: vec2<f32>, direction: vec4<f32>, kind: u32) -> f32 {
     return dot(delta, axis) / length_squared;
 }
 
-fn gradient_segment(t: f32, left: GradientStop, right: GradientStop) -> vec4<f32> {
+fn gradient_segment(t: f32, left: GradientStop, right: GradientStop) -> GradientSample {
     if t < left.offset {
-        return left.color;
+        return GradientSample(left.color, false);
     }
     if t >= right.offset {
-        return right.color;
+        return GradientSample(right.color, false);
     }
-    return mix(left.color, right.color, (t - left.offset) / (right.offset - left.offset));
+    let color = mix(left.color, right.color, (t - left.offset) / (right.offset - left.offset));
+    return GradientSample(color, any(left.color != right.color));
 }
 
 fn gradient_sample(
@@ -59,12 +67,12 @@ fn gradient_sample(
     offsets: vec2<f32>,
     base: u32,
     count: u32,
-) -> vec4<f32> {
+) -> GradientSample {
     if count == 0u {
-        return vec4<f32>(0.0);
+        return GradientSample(vec4<f32>(0.0), false);
     }
     if count == 1u {
-        return first;
+        return GradientSample(first, false);
     }
     if count == 2u {
         return gradient_segment(t, GradientStop(first, offsets.x), GradientStop(second, offsets.y));
@@ -92,16 +100,36 @@ fn gradient_sample(
         }
     }
     if lo == 0u {
-        return gradient_texel(base * 2u);
+        return GradientSample(gradient_texel(base * 2u), false);
     }
     if lo == end {
-        return gradient_texel((base + end - 1u) * 2u);
+        return GradientSample(gradient_texel((base + end - 1u) * 2u), false);
     }
     return gradient_segment(t, table_stop(base + lo - 1u), table_stop(base + lo));
 }
 
+fn encode_srgb(rgb: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055,
+                  rgb * 12.92, rgb <= vec3<f32>(0.0031308));
+}
+
+fn decode_srgb(rgb: vec3<f32>) -> vec3<f32> {
+    return select(pow((max(rgb, vec3<f32>(0.0)) + 0.055) / 1.055, vec3<f32>(2.4)),
+                  rgb / 12.92, rgb <= vec3<f32>(0.04045));
+}
+
+// Less than half an 8-bit step either way, so a color that is a whole step
+// stays what it is. The pattern is interleaved gradient noise (Jimenez, 2014).
+// It depends on the pixel alone, so it holds still between frames.
+fn dither(pixel: vec2<f32>) -> f32 {
+    let noise = fract(52.9829189 * fract(dot(floor(pixel), vec2<f32>(0.06711056, 0.00583715))));
+    return (noise - 0.5) / 255.0;
+}
+
+// `point` places the sample in the gradient and `pixel` on the target.
 fn gradient_color(
     point: vec2<f32>,
+    pixel: vec2<f32>,
     direction: vec4<f32>,
     descriptor: vec3<u32>,
     first: vec4<f32>,
@@ -109,11 +137,19 @@ fn gradient_color(
     offsets: vec2<f32>,
 ) -> vec4<f32> {
     let t = gradient_offset(point, direction, descriptor.x);
-    let color = gradient_sample(t, first, second, offsets, descriptor.y, descriptor.z);
-    var rgb = color.rgb;
-    if GRADIENT_WEB_COLORS {
-        rgb = select(1.055 * pow(max(rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055,
-                     rgb * 12.92, rgb <= vec3<f32>(0.0031308));
+    let shade = gradient_sample(t, first, second, offsets, descriptor.y, descriptor.z);
+    let alpha = shade.color.a;
+    var rgb = shade.color.rgb;
+    // The target rounds encoded colors, so the noise belongs there: without it
+    // a slow gradient shows every step as a band.
+    if GRADIENT_WEB_COLORS || shade.varies {
+        rgb = encode_srgb(rgb);
+        if shade.varies {
+            rgb = clamp(rgb + dither(pixel), vec3<f32>(0.0), vec3<f32>(1.0));
+        }
+        if !GRADIENT_WEB_COLORS {
+            rgb = decode_srgb(rgb);
+        }
     }
-    return vec4<f32>(rgb * color.a, color.a);
+    return vec4<f32>(rgb * alpha, alpha);
 }

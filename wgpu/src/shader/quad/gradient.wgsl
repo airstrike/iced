@@ -87,8 +87,8 @@ fn gradient_vs_main(input: GradientVertexInput) -> GradientVertexOutput {
 @fragment
 fn gradient_fs_main(input: GradientVertexOutput) -> @location(0) vec4<f32> {
     // The conic angle is dimensionless. Only the sample position is converted to logical pixels.
-    var mixed_color = gradient_color(input.position.xy / globals.scale, input.direction,
-        input.descriptor, input.first, input.second, input.offsets);
+    var mixed_color = gradient_color(input.position.xy / globals.scale, input.position.xy,
+        input.direction, input.descriptor, input.first, input.second, input.offsets);
 
     var dist: f32 = rounded_box_sdf(
         -(input.position.xy - input.pos - input.scale / 2.0) * 2.0,

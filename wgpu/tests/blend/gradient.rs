@@ -213,3 +213,82 @@ fn radial_distances_and_conic_angles_use_the_same_logical_coordinates_at_both_sc
         }
     }
 }
+
+/// The colors of the row at `y`.
+fn row(bytes: &[u8], y: u32) -> Vec<[u8; 4]> {
+    let start = (y * SIDE * 4) as usize;
+    bytes[start..start + (SIDE * 4) as usize]
+        .chunks_exact(4)
+        .map(|pixel| pixel.try_into().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_slow_dark_ramp_has_no_bands_and_keeps_its_average() {
+    let Some(mut renderer) = headless() else {
+        return;
+    };
+    let (start, end) = (Color::from_rgb8(13, 24, 46), Color::from_rgb8(16, 27, 49));
+    for surface in SURFACES {
+        // One ramp is inline and the other one is in the texture table.
+        for ramp in [
+            linear([(0., start), (1., end)]),
+            linear([(0., start), (1., end), (1., end)]),
+        ] {
+            let bytes = pixels(&mut renderer, surface, ramp.clone(), 1);
+            assert!(
+                bytes == pixels(&mut renderer, surface, ramp, 1),
+                "{surface:?} changes from one frame to the next"
+            );
+
+            let longest = row(&bytes, 93)
+                .chunk_by(|a, b| a == b)
+                .map(<[_]>::len)
+                .max()
+                .unwrap();
+            assert!(longest <= 24, "{surface:?} has a band of {longest} pixels");
+
+            for x in (4..SIDE - 4).step_by(8) {
+                let t = (x as f32 + 0.5) / SIDE as f32;
+                let (from, to) = (start.into_linear(), end.into_linear());
+                let [r, g, b] = std::array::from_fn(|channel| {
+                    from[channel] + (to[channel] - from[channel]) * t
+                });
+                let Color { r, g, b, .. } = Color::from_linear_rgba(r, g, b, 1.);
+                for (channel, expected) in [r, g, b].into_iter().enumerate() {
+                    let sum: u32 = (0..SIDE)
+                        .map(|y| u32::from(row(&bytes, y)[x as usize][channel]))
+                        .sum();
+                    let average = sum as f32 / SIDE as f32;
+                    assert!(
+                        (average - expected * 255.).abs() < 0.5,
+                        "{surface:?} at {x}: {average} instead of {}",
+                        expected * 255.
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn colors_that_do_not_change_are_not_dithered() {
+    let Some(mut renderer) = headless() else {
+        return;
+    };
+    // Between two 8-bit steps, where any noise would show.
+    let color = Color::from_rgb(20.45 / 255., 40.45 / 255., 60.45 / 255.);
+    let clear = Color { a: 0., ..color };
+    for surface in SURFACES {
+        for ramp in [
+            linear([(0., color), (1., color)]),
+            linear([(0.2, color), (0.5, color), (0.8, color)]),
+        ] {
+            let bytes = pixels(&mut renderer, surface, ramp, 1);
+            assert!(bytes.chunks_exact(4).all(|pixel| pixel == &bytes[..4]));
+        }
+        let invisible = linear([(0., clear), (1., Color { a: 0., ..BLUE })]);
+        let bytes = pixels(&mut renderer, surface, invisible, 1);
+        assert!(bytes.iter().all(|channel| *channel == 0));
+    }
+}

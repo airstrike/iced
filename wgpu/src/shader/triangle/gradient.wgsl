@@ -32,6 +32,6 @@ fn gradient_vs_main(input: GradientVertexInput) -> GradientVertexOutput {
 
 @fragment
 fn gradient_fs_main(input: GradientVertexOutput) -> @location(0) vec4<f32> {
-    return gradient_color(input.raw_position, input.direction, input.descriptor,
-        input.first, input.second, input.offsets);
+    return gradient_color(input.raw_position, input.position.xy, input.direction,
+        input.descriptor, input.first, input.second, input.offsets);
 }
