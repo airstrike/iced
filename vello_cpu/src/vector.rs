@@ -1,5 +1,6 @@
 use crate::core::svg::{Data, Handle, Svg};
 use crate::core::{Color, Rectangle, Size};
+use crate::graphics;
 
 use resvg::tiny_skia;
 use resvg::usvg;
@@ -204,7 +205,7 @@ impl Cache {
             // SVG rendering can panic on malformed or complex vectors.
             // We catch panics to prevent crashes and continue gracefully.
             let render = panic::catch_unwind(panic::AssertUnwindSafe(|| {
-                resvg::render(
+                graphics::svg::render(
                     tree,
                     transform,
                     &mut tiny_skia::PixmapMut::from_bytes(

@@ -20,7 +20,7 @@ all-features = true
 [features]
 geometry = ["lyon_path"]
 image = ["dep:image", "kamadak-exif"]
-svg = []
+svg = ["dep:resvg"]
 web-colors = []
 fira-sans = []
 
@@ -45,3 +45,6 @@ kamadak-exif.optional = true
 
 lyon_path.workspace = true
 lyon_path.optional = true
+
+resvg.workspace = true
+resvg.optional = true

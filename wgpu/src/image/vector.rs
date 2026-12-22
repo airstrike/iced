@@ -1,6 +1,7 @@
 use crate::belt::StagingBelt;
 use crate::core::svg;
 use crate::core::{Color, Size};
+use crate::graphics;
 use crate::image::atlas::{self, Atlas};
 
 use resvg::tiny_skia;
@@ -149,7 +150,7 @@ impl Cache {
                 // SVG rendering can panic on malformed or complex vectors.
                 // We catch panics to prevent crashes and continue gracefully.
                 let render = panic::catch_unwind(panic::AssertUnwindSafe(|| {
-                    resvg::render(tree, transform, &mut img.as_mut());
+                    graphics::svg::render(tree, transform, &mut img.as_mut());
                 }));
 
                 if let Err(error) = render {
