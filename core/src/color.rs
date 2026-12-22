@@ -374,9 +374,28 @@ impl std::fmt::Display for Color {
 }
 
 impl Interpolable for Color {
-    /// Interpolates the color. Equivalent to [`Color::mix`].
+    /// Interpolates the color in sRGB with its channels premultiplied by alpha,
+    /// as CSS does.
+    ///
+    /// Without the alpha, a faint color would show too strongly on its way in.
     fn interpolated(&self, other: Self, ratio: f32) -> Self {
-        self.mix(other, ratio)
+        let ratio = ratio.clamp(0.0, 1.0);
+        let from = self.a * (1.0 - ratio);
+        let to = other.a * ratio;
+        let alpha = from + to;
+
+        if alpha <= 0.0 {
+            return if ratio < 1.0 { *self } else { other }.scale_alpha(0.0);
+        }
+
+        let channel = |a: f32, b: f32| (a * from + b * to) / alpha;
+
+        Self {
+            r: channel(self.r, other.r),
+            g: channel(self.g, other.g),
+            b: channel(self.b, other.b),
+            a: alpha,
+        }
     }
 }
 
@@ -459,5 +478,44 @@ mod tests {
     #[test]
     fn shorthand_notation() {
         assert_eq!(SHORTHAND, Color::from_rgb8(0x11, 0x22, 0x33));
+    }
+
+    #[test]
+    fn interpolation_never_shows_a_faint_color_too_strongly() {
+        let page = Color::from_rgb(0.08, 0.08, 0.1);
+        let ink = Color::WHITE.scale_alpha(0.12);
+        let shown = |color: Color| color.r * color.a + page.r * (1.0 - color.a);
+
+        let mut last = shown(page);
+
+        for step in 0..=20 {
+            let now = shown(page.interpolated(ink, step as f32 / 20.0));
+
+            assert!(now >= last - 1e-4, "{step}: {now} after {last}");
+            assert!(now <= shown(ink) + 1e-4, "{step}: {now}");
+
+            last = now;
+        }
+    }
+
+    #[test]
+    fn interpolation_starts_and_ends_at_its_colors() {
+        let blue = Color::from_rgb(0.0, 0.0, 1.0);
+        let red = Color::from_rgb(1.0, 0.0, 0.0);
+
+        for (from, to) in [
+            (blue, red),
+            (Color::TRANSPARENT, red),
+            (red, Color::TRANSPARENT),
+        ] {
+            assert_eq!(from.interpolated(to, 0.0), from);
+            assert_eq!(from.interpolated(to, 1.0), to);
+        }
+
+        // A color keeps its hue as it fades in from nothing.
+        assert_eq!(
+            Color::TRANSPARENT.interpolated(red, 0.5),
+            red.scale_alpha(0.5)
+        );
     }
 }
