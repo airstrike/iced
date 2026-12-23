@@ -212,9 +212,12 @@ pub struct Settings {
 /// The scope families and their classes.
 ///
 /// The families are listed most specific first, so that e.g.
-/// `entity.name.function` wins over `entity.name`.
+/// `entity.name.function` wins over `entity.name`. The marks around a comment
+/// and the quotes around a string belong to them.
 static FAMILIES: LazyLock<Vec<(parsing::Scope, Code)>> = LazyLock::new(|| {
     [
+        ("punctuation.definition.comment", Code::Comment),
+        ("punctuation.definition.string", Code::String),
         ("meta.path", Code::Path),
         ("invalid", Code::Invalid),
         ("constant", Code::Constant),
@@ -378,12 +381,27 @@ mod tests {
 
         assert_eq!(scope_from_stack(&stack(&names)), Code::Constant);
 
-        // A comment marker is punctuation, even inside a comment.
+        // A comment marker is part of the comment, although a grammar calls it
+        // punctuation.
         let names = [
             "source.rust",
             "comment.line",
             "punctuation.definition.comment",
         ];
+
+        assert_eq!(scope_from_stack(&stack(&names)), Code::Comment);
+
+        // The same goes for the quotes around a string.
+        let names = [
+            "source.rust",
+            "string.quoted.double",
+            "punctuation.definition.string.begin",
+        ];
+
+        assert_eq!(scope_from_stack(&stack(&names)), Code::String);
+
+        // Other punctuation stays what it is.
+        let names = ["source.rust", "meta.group", "punctuation.section.group"];
 
         assert_eq!(scope_from_stack(&stack(&names)), Code::Punctuation);
     }
