@@ -15,6 +15,7 @@ pub struct Responsive<'a, W> {
     width: Length,
     height: Length,
     content: Option<W>,
+    size: Size,
 }
 
 impl<'a, W> Responsive<'a, W> {
@@ -30,6 +31,7 @@ impl<'a, W> Responsive<'a, W> {
             width: Length::Fill,
             height: Length::Fill,
             content: None,
+            size: Size::ZERO,
         }
     }
 
@@ -67,7 +69,13 @@ where
         let limits = limits.width(self.width).height(self.height);
         let size = limits.bounds();
 
-        self.content = Some((self.view)(size));
+        // The view only depends on the size. Building it again for the same size
+        // would lose what its widgets remember between events.
+        if self.content.is_none() || self.size != size {
+            self.content = Some((self.view)(size));
+            self.size = size;
+        }
+
         tree.diff_children(std::slice::from_mut(&mut self.content));
 
         self.content
