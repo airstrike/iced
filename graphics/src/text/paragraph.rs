@@ -939,6 +939,7 @@ impl PartialEq for Weak {
 mod tests {
     use super::*;
     use crate::core::text::Paragraph as _;
+    use std::slice;
 
     fn rich_paragraph(content: &[Span<'_, ()>]) -> Paragraph {
         let text = Text {
@@ -1001,9 +1002,10 @@ the end",
         paragraph.mark(&[], None);
         assert!(Arc::ptr_eq(&paragraph.0, &shared.0));
 
-        paragraph.mark(&[0..3], Some(0));
+        let range = 0..3;
+        paragraph.mark(slice::from_ref(&range), Some(0));
         let marked = paragraph.clone();
-        paragraph.mark(&[0..3], Some(0));
+        paragraph.mark(slice::from_ref(&range), Some(0));
         assert!(Arc::ptr_eq(&paragraph.0, &marked.0));
     }
 
