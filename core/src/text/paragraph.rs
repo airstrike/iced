@@ -67,6 +67,18 @@ pub trait Paragraph: Sized + Default {
     /// [`Paragraph`].
     fn min_bounds(&self) -> Size;
 
+    /// Bounds the glyph outlines relative to the paragraph origin at unit scale.
+    fn ink_bounds(&self) -> Option<Rectangle> {
+        self.ink_bounds_at(1.0)
+    }
+
+    /// Bounds the glyph outlines in logical units relative to the paragraph
+    /// origin at the given device scale, before pixel snapping and antialiasing.
+    /// Returns `None` for empty ink or when any glyph cannot be bounded.
+    fn ink_bounds_at(&self, _scale: f32) -> Option<Rectangle> {
+        None
+    }
+
     /// Tests whether the provided point is within the boundaries of the
     /// [`Paragraph`], returning information about the nearest character.
     fn hit_test(&self, point: Point) -> Option<Hit>;

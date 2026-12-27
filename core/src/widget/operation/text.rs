@@ -12,6 +12,20 @@ pub trait Text {
     /// Returns the text of the widget.
     fn text(&self) -> Fragment<'_>;
 
+    /// Bounds the glyph outlines in layout coordinates at unit scale.
+    ///
+    /// Returns `None` for empty ink or when the widget cannot bound every glyph.
+    fn ink_bounds(&self) -> Option<Rectangle> {
+        self.ink_bounds_at(1.0)
+    }
+
+    /// Bounds the glyph outlines in layout coordinates at the given number
+    /// of device pixels per logical pixel. This accounts for scale-dependent
+    /// glyph shapes. Allow for pixel snapping and antialiasing separately.
+    fn ink_bounds_at(&self, _scale: f32) -> Option<Rectangle> {
+        None
+    }
+
     /// Selects text between the given positions in layout coordinates.
     ///
     /// `start` is the position where the user started selecting from,

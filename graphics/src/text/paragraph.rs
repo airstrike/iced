@@ -1,4 +1,6 @@
 //! Draw paragraphs.
+mod ink;
+
 use crate::core;
 use crate::core::alignment;
 use crate::core::font;
@@ -470,6 +472,10 @@ impl core::text::Paragraph for Paragraph {
 
     fn min_bounds(&self) -> Size {
         self.internal().min_bounds
+    }
+
+    fn ink_bounds_at(&self, scale: f32) -> Option<Rectangle> {
+        ink::bounds(self.buffer(), self.0.hint_factor, scale)
     }
 
     fn hit_test(&self, point: Point) -> Option<Hit> {

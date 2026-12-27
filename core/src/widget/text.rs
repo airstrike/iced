@@ -472,6 +472,17 @@ impl<P: Paragraph> operation::Text for Operand<'_, P> {
         self.paragraph.content().into()
     }
 
+    fn ink_bounds_at(&self, scale: f32) -> Option<Rectangle> {
+        let ink = self.paragraph.raw().ink_bounds_at(scale)?;
+        let anchor = self.layout.bounds().anchor(
+            self.paragraph.min_bounds(),
+            self.paragraph.align_x(),
+            self.paragraph.align_y(),
+        );
+
+        Some(ink + (anchor - Point::ORIGIN))
+    }
+
     fn select(&mut self, start: Point, end: Point, target: Target) {
         if !self.selectable {
             return;
