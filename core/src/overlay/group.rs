@@ -110,6 +110,9 @@ impl<'a, Message, Theme, Renderer> Group<'a, Message, Theme, Renderer> {
     }
 
     /// Processes a runtime [`Event`].
+    ///
+    /// Keyboard, mouse and touch events reach siblings in reverse paint
+    /// order until captured. Nested overlays always precede their owner.
     pub fn update(
         &mut self,
         event: &Event,
@@ -125,8 +128,13 @@ impl<'a, Message, Theme, Renderer> Group<'a, Message, Theme, Renderer> {
             shell: &mut Shell<'_, Message>,
         ) -> bool {
             let mut is_over = false;
+            let mut siblings = children.iter_mut();
+            let ordered = std::iter::from_fn(|| match event {
+                Event::Keyboard(_) | Event::Mouse(_) | Event::Touch(_) => siblings.next_back(),
+                _ => siblings.next(),
+            });
 
-            for element in children {
+            for element in ordered {
                 if shell.event_status() != event::Status::Ignored {
                     return is_over;
                 }
