@@ -146,6 +146,11 @@ where
             return;
         }
 
+        // Clear offsets left by a previous parent before layers position themselves.
+        for child in &mut tree.children {
+            child.translation = Vector::ZERO;
+        }
+
         self.children[self.base_layer].layout(
             &mut tree.children[self.base_layer],
             renderer,

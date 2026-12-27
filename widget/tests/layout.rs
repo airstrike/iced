@@ -3,7 +3,7 @@ use iced_widget::core::Length::{Fill, FillPortion};
 use iced_widget::core::layout;
 use iced_widget::core::widget::{self, Widget};
 use iced_widget::core::{Never, Pixels, Size, Theme};
-use iced_widget::{column, row, space};
+use iced_widget::{column, container, row, space, stack};
 
 const DEFAULT_LIMITS: layout::Limits = layout::Limits::new(
     Size::ZERO,
@@ -382,6 +382,64 @@ fn layout_fill_min_max_takes_leftover_space() {
                 node((424, 0), (300, 50), []),
                 node((724, 0), (300, 50), []),
             ],
+        ),
+    );
+}
+
+#[test]
+fn a_stack_does_not_inherit_alignment_from_a_container() {
+    fn show(tree: &mut widget::Tree, mut view: impl Widget<Never, Theme, ()>) -> Node {
+        tree.diff(&mut view);
+        view.layout(tree, &(), &DEFAULT_LIMITS);
+        to_node(tree)
+    }
+
+    let divider = container(space().width(32).height(1)).center_x(72);
+    let layers = || stack([space().width(Fill).height(40)]).width(72);
+    let mut tree = widget::Tree::empty();
+    assert_eq!(show(&mut tree, divider).children[0].x, 20.0);
+
+    let fresh = show(&mut widget::Tree::empty(), layers());
+    assert_eq!(show(&mut tree, layers()), fresh);
+}
+
+#[test]
+fn a_stack_keeps_the_translation_set_by_a_layer_during_layout() {
+    use iced_widget::core::{Layout, Length, Rectangle, Vector, mouse, renderer};
+
+    struct Offset;
+
+    impl widget::Meta for Offset {}
+
+    impl Widget<Never, Theme, ()> for Offset {
+        fn size(&self) -> Size<Length> {
+            Size::new(8.into(), 8.into())
+        }
+
+        fn layout(&mut self, tree: &mut widget::Tree, _: &(), limits: &layout::Limits) {
+            tree.size = layout::atomic(limits, 8, 8);
+            tree.translation = Vector::new(9.0, 7.0);
+        }
+
+        fn draw(
+            &self,
+            _: &widget::Tree,
+            _: &mut (),
+            _: &Theme,
+            _: &renderer::Style,
+            _: Layout,
+            _: mouse::Cursor,
+            _: &Rectangle,
+        ) {
+        }
+    }
+
+    assert_layout_eq(
+        stack![space().width(72).height(40), Offset],
+        node(
+            (0, 0),
+            (72, 40),
+            [node((0, 0), (72, 40), []), node((9, 7), (8, 8), [])],
         ),
     );
 }
