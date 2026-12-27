@@ -1,8 +1,12 @@
 //! Isolated opacity surfaces share the renderer's device and queue.
 use super::{Engine, layer, nudge, primitive};
 use crate::core::{Rectangle, Size, renderer};
-use crate::graphics::Viewport;
+use crate::graphics::{Viewport, opacity};
+use std::mem;
 use std::sync::{Arc, Mutex};
+
+mod mask;
+use mask::Mask;
 
 /// How the color a composited subtree produces depends on its backdrop.
 ///
@@ -77,18 +81,33 @@ fn backdrop_operator(blend: renderer::BlendMode) -> Option<u32> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Amount {
+    Uniform(f32),
+    Linear(opacity::Linear),
+}
+
+pub(super) struct Group {
+    pub parent: layer::Stack,
+    pub scale: Option<renderer::Scale>,
+    pub bounds: Rectangle,
+    pub amount: Amount,
+    pub blend: renderer::BlendMode,
+    pub response: Response,
+    pub clip: Option<(renderer::Rotation, [f32; 4])>,
+    pub placement: Option<renderer::Rotation>,
+}
+
+impl Group {
+    pub fn target(&self) -> Rectangle {
+        self.placement
+            .map_or(self.bounds, renderer::Rotation::bounds)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct State {
-    pub parents: Vec<(
-        layer::Stack,
-        Option<renderer::Scale>,
-        Rectangle,
-        f32,
-        renderer::BlendMode,
-        Response,
-        Option<(renderer::Rotation, [f32; 4])>,
-        Option<renderer::Rotation>,
-    )>,
+    pub parents: Vec<Group>,
     pub response: Response,
     pub rounded_clips: Vec<bool>,
     pub surfaces: Vec<Surface>,
@@ -307,7 +326,8 @@ impl State {
         &mut self,
         engine: &Engine,
         size: Size<u32>,
-        mut parameters: [f32; 20],
+        group: &Group,
+        factor: f32,
         blend: renderer::BlendMode,
         response: Response,
     ) -> Surface {
@@ -346,7 +366,7 @@ impl State {
             let white = white.then(make_view);
             let alpha = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("iced group opacity"),
-                size: 96,
+                size: mem::size_of::<Mask>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
@@ -400,7 +420,7 @@ impl State {
         let mut surface = self.surfaces[self.next].clone();
         surface.blend = blend;
         self.next += 1;
-        parameters[1] = backdrop_operator(blend).map_or(0., |operator| operator as f32);
+        let parameters = Mask::new(group, factor, backdrop_operator(blend));
         engine
             .queue
             .write_buffer(&surface.alpha, 0, bytemuck::bytes_of(&parameters));
@@ -475,7 +495,7 @@ impl primitive::Primitive for Surface {
         };
         queue.write_buffer(
             &self.alpha,
-            80,
+            mem::offset_of!(Mask, backdrop) as u64,
             bytemuck::bytes_of(&[region.x as f32, region.y as f32, 0., 0.]),
         );
         *backdrop = Some(Backdrop {

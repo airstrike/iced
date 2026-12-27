@@ -8,6 +8,7 @@ use crate::core::{self, Background, Color, Image, Point, Rectangle, Size, Svg, T
 use crate::graphics::compositor;
 use crate::graphics::gradient;
 use crate::graphics::mesh;
+use crate::graphics::opacity;
 use crate::graphics::text;
 use crate::graphics::{self, Shell};
 
@@ -259,6 +260,16 @@ where
 
     fn draw_svg(&mut self, svg: Svg, bounds: Rectangle, clip_bounds: Rectangle) {
         delegate!(self, renderer, renderer.draw_svg(svg, bounds, clip_bounds));
+    }
+}
+
+impl<A, B> opacity::Renderer for Renderer<A, B>
+where
+    A: opacity::Renderer,
+    B: opacity::Renderer,
+{
+    fn start_linear_opacity(&mut self, bounds: Rectangle, ramp: opacity::Linear) {
+        delegate!(self, renderer, renderer.start_linear_opacity(bounds, ramp));
     }
 }
 

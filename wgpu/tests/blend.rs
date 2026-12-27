@@ -14,6 +14,8 @@ use std::task::{Context, Poll, Waker};
 #[cfg(feature = "geometry")]
 #[path = "blend/gradient.rs"]
 mod gradient;
+#[path = "blend/opacity.rs"]
+mod opacity;
 #[path = "blend/projected.rs"]
 mod projected;
 
