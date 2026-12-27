@@ -9,6 +9,8 @@ use crate::core::{
     Alignment, Event, Layout, Length, Padding, Pixels, Rectangle, Shell, Size, Vector, Widget,
 };
 
+use std::collections::VecDeque;
+
 /// A container that distributes its contents vertically while keeping continuity.
 ///
 /// # Example
@@ -30,7 +32,7 @@ use crate::core::{
 /// ```
 pub struct Column<Key, W>
 where
-    Key: Copy + PartialEq,
+    Key: Clone + PartialEq,
 {
     spacing: f32,
     padding: Padding,
@@ -43,7 +45,7 @@ where
 
 impl<Key, W> Column<Key, W>
 where
-    Key: Copy + PartialEq,
+    Key: Clone + PartialEq,
 {
     /// Creates an empty [`Column`].
     pub fn new() -> Self {
@@ -156,26 +158,23 @@ where
 
 impl<Key, W> Default for Column<Key, W>
 where
-    Key: Copy + PartialEq,
+    Key: Clone + PartialEq,
 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-struct State<Key>
-where
-    Key: Copy + PartialEq,
-{
+struct State<Key> {
     keys: Vec<Key>,
     cache: layout::flex::Cache,
 }
 
-impl<Key, W> Meta for Column<Key, W> where Key: Copy + PartialEq {}
+impl<Key, W> Meta for Column<Key, W> where Key: Clone + PartialEq {}
 
 impl<Key, W, Message, Theme, Renderer> Widget<Message, Theme, Renderer> for Column<Key, W>
 where
-    Key: Copy + PartialEq + 'static,
+    Key: Clone + PartialEq + 'static,
     W: Widget<Message, Theme, Renderer>,
 {
     fn tag(&self) -> tree::Tag {
@@ -183,8 +182,8 @@ where
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State {
-            keys: self.keys.clone(),
+        tree::State::new(State::<Key> {
+            keys: Vec::new(),
             cache: layout::flex::Cache::default(),
         })
     }
@@ -196,20 +195,16 @@ where
 
         let state = state.downcast_mut::<State<Key>>();
 
-        tree::diff_children_custom_with_search(
-            children,
-            &mut self.children,
-            Tree::diff,
-            |index| {
-                self.keys.get(index).or_else(|| self.keys.last()).copied()
-                    != Some(state.keys[index])
-            },
-            |child| Tree::new(child),
-        );
-
-        if state.keys != self.keys {
-            state.keys.clone_from(&self.keys);
+        // `from_vecs` accepts independent vectors. Only paired children have an identity.
+        let keys = &self.keys[..self.keys.len().min(self.children.len())];
+        if state.keys != keys {
+            reconcile(children, &state.keys, keys, |index| {
+                Tree::new(&self.children[index])
+            });
+            keys.clone_into(&mut state.keys);
         }
+
+        tree::diff_children(children, &mut self.children);
 
         if self.width.is_fit() || self.height.is_fit() {
             for child in &self.children {
@@ -336,4 +331,52 @@ where
             window,
         )
     }
+}
+
+fn reconcile<Key: PartialEq>(
+    children: &mut Vec<Tree>,
+    previous: &[Key],
+    next: &[Key],
+    mount: impl Fn(usize) -> Tree,
+) {
+    // An unkeyed tail cannot own a newly keyed child.
+    children.truncate(previous.len());
+    let prefix = previous
+        .iter()
+        .zip(next)
+        .take_while(|(a, b)| a == b)
+        .count();
+    if prefix == previous.len().min(next.len()) {
+        // Normal child diff handles appending and truncating.
+        children.truncate(prefix);
+        return;
+    }
+
+    // A single insertion or deletion shifts the suffix as one contiguous block.
+    let suffix = previous[prefix..]
+        .iter()
+        .rev()
+        .zip(next[prefix..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let old_end = previous.len() - suffix;
+    let new_end = next.len() - suffix;
+    if prefix == old_end || prefix == new_end {
+        let _ = children.splice(prefix..old_end, (prefix..new_end).map(mount));
+        return;
+    }
+
+    // PartialEq keys need no hashing or ordering. Consume each match once, keeping
+    // the rest in order so a shifted run continues to match near the front.
+    let mut remaining: VecDeque<_> = previous[prefix..old_end]
+        .iter()
+        .zip(children.drain(prefix..old_end))
+        .collect();
+    let replacements = (prefix..new_end).map(|index| {
+        let position = remaining.iter().position(|(key, _)| *key == &next[index]);
+        position
+            .and_then(|i| remaining.remove(i))
+            .map_or_else(|| mount(index), |(_, child)| child)
+    });
+    let _ = children.splice(prefix..prefix, replacements);
 }

@@ -476,7 +476,7 @@ where
 /// ```
 pub fn keyed_column<Key, W>(children: impl IntoIterator<Item = (Key, W)>) -> keyed::Column<Key, W>
 where
-    Key: Copy + PartialEq,
+    Key: Clone + PartialEq,
     W: Meta,
 {
     keyed::Column::with_children(children)
