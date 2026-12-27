@@ -121,6 +121,7 @@ where
 {
     Instance {
         component,
+        owner: None,
         view: crate::space()._boxed(),
         limits: layout::Limits::new(Size::ZERO, Size::INFINITE),
         settings: None,
@@ -135,6 +136,7 @@ where
     C: Component<'a, Message, Theme, Renderer> + 'a,
 {
     component: C,
+    owner: Option<widget::Id>,
     view: Element<'a, C::Event, Theme, Renderer>,
     limits: layout::Limits,
     settings: Option<renderer::Settings>,
@@ -146,6 +148,7 @@ where
 }
 
 struct Internal<State, Event> {
+    id: widget::Id,
     state: State,
     events: shell::Bus<Event>,
 }
@@ -153,6 +156,42 @@ struct Internal<State, Event> {
 impl<'a, C, Message, Theme, Renderer> widget::Meta for Instance<'a, C, Message, Theme, Renderer> where
     C: Component<'a, Message, Theme, Renderer> + 'a
 {
+}
+
+impl<'a, C, Message, Theme, Renderer> Instance<'a, C, Message, Theme, Renderer>
+where
+    C: Component<'a, Message, Theme, Renderer> + 'a,
+    Renderer: crate::core::Renderer,
+{
+    // A parent may measure the same widget with a temporary tree between
+    // diff and layout. The cached view belongs to exactly one set of state.
+    fn prepare(&mut self, tree: &mut Tree, diff: bool) {
+        let mut internal = tree
+            .state
+            .downcast_mut::<RefCell<Internal<C::State, C::Event>>>()
+            .borrow_mut();
+
+        let changed = self.owner.as_ref() != Some(&internal.id);
+        if diff {
+            self.component.diff(&mut internal.state);
+        } else if !changed {
+            return;
+        }
+
+        let outdated = changed || self.is_outdated.get();
+        let descendant = self.descendant.take();
+        if outdated {
+            self.view = self.component.view(&internal.state)._boxed();
+            self.owner = Some(internal.id.clone());
+            self.is_outdated.set(false);
+        }
+        drop(internal);
+
+        if outdated || descendant {
+            tree.diff_children(std::slice::from_mut(&mut self.view));
+            self.settings = None;
+        }
+    }
 }
 
 impl<'a, C, Message, Theme, Renderer> Widget<Message, Theme, Renderer>
@@ -167,33 +206,14 @@ where
 
     fn state(&self) -> tree::State {
         tree::State::new(RefCell::new(Internal {
+            id: widget::Id::unique(),
             state: C::State::default(),
             events: shell::Bus::<C::Event>::new(),
         }))
     }
 
     fn diff(&mut self, tree: &mut Tree) {
-        let mut internal = tree
-            .state
-            .downcast_mut::<RefCell<Internal<C::State, C::Event>>>()
-            .borrow_mut();
-
-        self.component.diff(&mut internal.state);
-
-        let outdated = self.is_outdated.get();
-        let descendant = self.descendant.take();
-
-        if outdated {
-            self.view = self.component.view(&internal.state)._boxed();
-            self.is_outdated.set(false);
-        }
-        drop(internal);
-
-        if outdated || descendant {
-            tree.diff_children(std::slice::from_mut(&mut self.view));
-            // A rebuilt descendant needs layout too, so drop the cached one.
-            self.limits = layout::Limits::new(Size::ZERO, Size::INFINITE);
-        }
+        self.prepare(tree, true);
     }
 
     fn size(&self) -> Size<Length> {
@@ -201,6 +221,7 @@ where
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
+        self.prepare(tree, false);
         let settings = renderer.settings();
 
         // Default typography can change without changing the available bounds.
@@ -274,7 +295,7 @@ where
             return;
         }
 
-        let Internal { state, events } = &mut *internal;
+        let Internal { state, events, .. } = &mut *internal;
 
         for (event, receipt) in events.drain() {
             if let Some(message) = self.component.update(state, event, renderer) {
@@ -499,7 +520,7 @@ where
             return;
         }
 
-        let Internal { state, events } = &mut *internal;
+        let Internal { state, events, .. } = &mut *internal;
 
         for (event, receipt) in events.drain() {
             if let Some(message) = self.component.update(state, event, renderer) {
