@@ -1,9 +1,11 @@
 //! Position your widgets properly.
 mod limits;
+mod pass;
 
 pub mod flex;
 
 pub use limits::Limits;
+pub use pass::{Pass, remeasure};
 
 use crate::widget;
 use crate::{Length, Padding, Point, Rectangle, Size, Vector};

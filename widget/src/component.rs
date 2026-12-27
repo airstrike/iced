@@ -124,7 +124,7 @@ where
         owner: None,
         view: crate::space()._boxed(),
         limits: layout::Limits::new(Size::ZERO, Size::INFINITE),
-        settings: None,
+        measurement: None,
         is_outdated: Cell::new(true),
         descendant: Cell::new(false),
         has_overlay: false,
@@ -139,12 +139,27 @@ where
     owner: Option<widget::Id>,
     view: Element<'a, C::Event, Theme, Renderer>,
     limits: layout::Limits,
-    settings: Option<renderer::Settings>,
+    measurement: Option<Measurement>,
     is_outdated: Cell<bool>,
     /// A nested overlay asked for a diff: pass the next one through to the
     /// view without rebuilding it.
     descendant: Cell<bool>,
     has_overlay: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Measurement {
+    settings: renderer::Settings,
+    pass: Option<layout::Pass>,
+}
+
+impl Measurement {
+    fn current(renderer: &impl crate::core::Renderer) -> Self {
+        Self {
+            settings: renderer.settings(),
+            pass: layout::Pass::current(),
+        }
+    }
 }
 
 struct Internal<State, Event> {
@@ -189,8 +204,15 @@ where
 
         if outdated || descendant {
             tree.diff_children(std::slice::from_mut(&mut self.view));
-            self.settings = None;
+            self.measurement = None;
         }
+    }
+
+    fn measure(&mut self, tree: &mut Tree, renderer: &Renderer, measurement: Measurement) {
+        self.measurement = None;
+        self.view
+            .layout(&mut tree.children[0], renderer, &self.limits);
+        self.measurement = Some(measurement);
     }
 }
 
@@ -222,13 +244,12 @@ where
 
     fn layout(&mut self, tree: &mut Tree, renderer: &Renderer, limits: &layout::Limits) {
         self.prepare(tree, false);
-        let settings = renderer.settings();
+        let measurement = Measurement::current(renderer);
 
-        // Default typography can change without changing the available bounds.
-        if &self.limits != limits || self.settings != Some(settings) {
+        // Both typography and sibling-dependent geometry can change at fixed bounds.
+        if &self.limits != limits || self.measurement != Some(measurement) {
             self.limits = *limits;
-            self.settings = Some(settings);
-            self.view.layout(&mut tree.children[0], renderer, limits);
+            self.measure(tree, renderer, measurement);
         }
 
         tree.size = tree.children[0].size;
@@ -311,27 +332,23 @@ where
         tree.diff_children(std::slice::from_mut(&mut self.view));
 
         let previous_size = tree.size;
+        let was_remeasured = self.measurement.is_some_and(|m| m.pass.is_some());
 
-        self.view
-            .layout(&mut tree.children[0], renderer, &self.limits);
-        self.settings = Some(renderer.settings());
+        self.measure(tree, renderer, Measurement::current(renderer));
 
         tree.size = tree.children[0].size;
 
         let new_sizing = self.view.size();
 
-        // We must invalidate application layout in 2 instances:
-        //
-        // 1. The size hint of the component changes. Other widgets
-        //    may change layout behavior.
-        //
-        // 2. The size hint of the component is not fluid for any axis
-        //    and the component has changed size. The new size may
-        //    push other widgets around.
+        // A new size hint can change how other widgets lay out their children.
+        // A non-fluid size change can push siblings around. If the previous
+        // geometry came from a remeasurement pass, the enclosing container
+        // must also resolve its dependencies again, even at the same size.
         if new_sizing != previous_sizing {
             shell.invalidate_widgets();
-        } else if (new_sizing.width.fill_factor() == 0 || new_sizing.height.fill_factor() == 0)
-            && previous_size != tree.size
+        } else if was_remeasured
+            || ((new_sizing.width.fill_factor() == 0 || new_sizing.height.fill_factor() == 0)
+                && previous_size != tree.size)
         {
             shell.invalidate_layout();
         } else {

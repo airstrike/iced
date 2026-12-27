@@ -1,7 +1,7 @@
 //! Tests for [`Component`]s with overlays.
 use iced_test::Simulator;
 use iced_test::simulator;
-use iced_widget::core::{self, Point, Size, mouse};
+use iced_widget::core::{self, Point, Size, layout, mouse};
 use iced_widget::{Component, Renderer, Widget, button, component, popover, text, tooltip};
 
 use std::time::Duration;
@@ -102,8 +102,17 @@ impl<'a> Component<'a, Message> for Wrapper {
 
 #[test]
 fn nested_component_with_overlay() {
-    let mut simulator = Simulator::new(component(Wrapper));
+    close_inner_popover(Simulator::new(component(Wrapper)));
+}
 
+#[test]
+fn nested_component_with_overlay_after_remeasurement() {
+    let size = Size::new(400., 300.);
+    let simulator = Simulator::with_size(core::Settings::default(), size, component(Wrapper));
+    close_inner_popover(layout::remeasure(|| simulator.resize(size)));
+}
+
+fn close_inner_popover(mut simulator: Simulator<'_, Message>) {
     // Pressing the button in the inner popover changes the inner state
     let _ = simulator.click("Close").expect("popover should be open");
 
