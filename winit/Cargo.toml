@@ -18,7 +18,7 @@ default = ["x11", "wayland"]
 debug = ["iced_debug/enable"]
 sysinfo = ["dep:sysinfo"]
 unconditional-rendering = []
-linux-theme-detection = ["dep:mundy", "mundy/async-io", "mundy/color-scheme"]
+linux-theme-detection = ["dep:mundy", "mundy/async-io", "mundy/color-scheme", "dep:zbus"]
 image = ["iced_runtime/image", "arboard/image-data"]
 x11 = ["winit/x11"]
 wayland = ["winit/wayland", "arboard/wayland-data-control"]
@@ -68,6 +68,8 @@ wasm-bindgen-futures.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 mundy.workspace = true
 mundy.optional = true
+# The async-io feature enables mundy's timer. Its D-Bus connection also needs a runtime.
+zbus = { version = "6.9", default-features = false, features = ["default-rt"], optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
