@@ -14,6 +14,8 @@ use std::task::{Context, Poll, Waker};
 #[cfg(feature = "geometry")]
 #[path = "blend/gradient.rs"]
 mod gradient;
+#[path = "blend/projected.rs"]
+mod projected;
 
 /// A premultiplied color in the renderer's working space.
 type Pixel = [f64; 4];

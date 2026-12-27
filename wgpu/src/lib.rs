@@ -8,7 +8,7 @@
 //!
 //! Currently, `iced_wgpu` supports the following primitives:
 //! - Text, which is rendered using [`glyphon`].
-//! - Quads or rectangles, with rounded borders and a solid background color.
+//! - Quads or rectangles, with rounded borders and solid or gradient backgrounds.
 //! - Clip areas, useful to implement scrollables or hide overflowing content.
 //! - Images and SVG, loaded from memory or the file system.
 //! - Meshes of triangles, useful to draw geometry freely.
@@ -875,6 +875,13 @@ impl core::Renderer for Renderer {
 
     fn settings(&self) -> renderer::Settings {
         self.settings
+    }
+}
+
+impl graphics::gradient::Renderer for Renderer {
+    fn fill_gradient_quad(&mut self, quad: renderer::Quad, gradient: graphics::Gradient) {
+        let (layer, transformation) = self.layers.current_mut();
+        layer.draw_gradient_quad(quad, gradient, transformation);
     }
 }
 

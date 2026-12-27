@@ -5,7 +5,8 @@ use crate::belt::StagingBelt;
 use gradient::Gradient;
 use solid::Solid;
 
-use crate::core::{Background, Rectangle, Transformation};
+use crate::core::gradient::Stops;
+use crate::core::{Background, Rectangle, Transformation, renderer};
 use crate::graphics;
 use crate::graphics::color;
 
@@ -45,6 +46,25 @@ pub struct Quad {
 
     /// Whether the [`Quad`] should be snapped to the pixel grid.
     pub snap: u32,
+}
+
+impl Quad {
+    pub fn new(quad: renderer::Quad, transformation: Transformation) -> Self {
+        let bounds = quad.bounds * transformation;
+        let scale = transformation.scale_factor();
+
+        Self {
+            position: [bounds.x, bounds.y],
+            size: [bounds.width, bounds.height],
+            border_color: color::pack(quad.border.color),
+            border_radius: (quad.border.radius * scale).into(),
+            border_width: quad.border.width * scale,
+            shadow_color: color::pack(quad.shadow.color),
+            shadow_offset: (quad.shadow.offset * scale).into(),
+            shadow_blur_radius: quad.shadow.blur_radius * scale,
+            snap: quad.snap as u32,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -279,32 +299,40 @@ impl Batch {
 
     /// Adds a [`Quad`] with the provided `Background` type to the quad [`Layer`].
     pub fn add(&mut self, quad: Quad, background: &Background) {
-        let kind = match background {
+        match background {
             Background::Color(color) => {
                 self.solids.push(Solid {
                     color: color::pack(*color),
                     quad,
                 });
 
-                Kind::Solid
+                self.record(Kind::Solid);
             }
             Background::Gradient(gradient) => {
-                self.gradients.push(Gradient {
-                    instance: self::gradient::Instance {
-                        gradient: graphics::gradient::pack(
-                            gradient,
-                            Rectangle::new(quad.position.into(), quad.size.into()),
-                        ),
-                        quad,
-                    },
-                    stops: (gradient.stops().as_slice().len() > graphics::gradient::Packed::INLINE)
-                        .then(|| gradient.stops().clone()),
-                });
-
-                Kind::Gradient
+                let bounds = Rectangle::new(quad.position.into(), quad.size.into());
+                self.push_gradient(
+                    quad,
+                    graphics::gradient::pack(gradient, bounds),
+                    gradient.stops(),
+                );
             }
-        };
+        }
+    }
 
+    pub(crate) fn add_gradient(&mut self, quad: Quad, gradient: &graphics::Gradient) {
+        self.push_gradient(quad, gradient.pack(), gradient.stops());
+    }
+
+    fn push_gradient(&mut self, quad: Quad, gradient: graphics::gradient::Packed, stops: &Stops) {
+        self.gradients.push(Gradient {
+            instance: gradient::Instance { gradient, quad },
+            stops: (stops.as_slice().len() > graphics::gradient::Packed::INLINE)
+                .then(|| stops.clone()),
+        });
+        self.record(Kind::Gradient);
+    }
+
+    fn record(&mut self, kind: Kind) {
         match self.order.last_mut() {
             Some((last_kind, count)) if kind == *last_kind => {
                 *count += 1;

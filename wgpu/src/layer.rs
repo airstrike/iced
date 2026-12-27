@@ -1,7 +1,6 @@
 use crate::core::{self, Background, Color, Point, Rectangle, Svg, Transformation, renderer};
 use crate::graphics;
 use crate::graphics::Mesh;
-use crate::graphics::color;
 use crate::graphics::layer;
 use crate::graphics::mesh;
 use crate::graphics::rich;
@@ -43,21 +42,19 @@ impl Layer {
         background: Background,
         transformation: Transformation,
     ) {
-        let bounds = quad.bounds * transformation;
+        self.quads.add(Quad::new(quad, transformation), &background);
+    }
 
-        let quad = Quad {
-            position: [bounds.x, bounds.y],
-            size: [bounds.width, bounds.height],
-            border_color: color::pack(quad.border.color),
-            border_radius: (quad.border.radius * transformation.scale_factor()).into(),
-            border_width: quad.border.width * transformation.scale_factor(),
-            shadow_color: color::pack(quad.shadow.color),
-            shadow_offset: (quad.shadow.offset * transformation.scale_factor()).into(),
-            shadow_blur_radius: quad.shadow.blur_radius * transformation.scale_factor(),
-            snap: quad.snap as u32,
-        };
-
-        self.quads.add(quad, &background);
+    pub(crate) fn draw_gradient_quad(
+        &mut self,
+        quad: renderer::Quad,
+        gradient: graphics::Gradient,
+        transformation: Transformation,
+    ) {
+        self.quads.add_gradient(
+            Quad::new(quad, transformation),
+            &gradient.transformed(transformation),
+        );
     }
 
     pub fn draw_paragraph(

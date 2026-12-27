@@ -2,12 +2,24 @@
 //!
 //! For a gradient that you can use as a background variant for a widget, see [`Gradient`].
 use crate::core::gradient::{ColorStop, Stops};
-use crate::core::{self, Color, Point, Rectangle};
+use crate::core::{self, Color, Point, Rectangle, Transformation, Vector, renderer};
 
 use bytemuck::{Pod, Zeroable};
 
 #[cfg(test)]
 mod tests;
+
+/// A renderer that can fill a quad with an explicitly positioned gradient.
+pub trait Renderer: core::Renderer {
+    /// Draws a decorated quad with a gradient in the same logical coordinates
+    /// as its bounds. Clipping does not resize the gradient.
+    fn fill_gradient_quad(&mut self, quad: renderer::Quad, gradient: Gradient);
+}
+
+#[cfg(debug_assertions)]
+impl Renderer for () {
+    fn fill_gradient_quad(&mut self, _quad: renderer::Quad, _gradient: Gradient) {}
+}
 
 #[derive(Debug, Clone, PartialEq)]
 /// A fill which interpolates colors along a direction.
@@ -42,6 +54,66 @@ impl From<Conic> for Gradient {
 }
 
 impl Gradient {
+    /// Positions a gradient over the full rectangle before clipping.
+    ///
+    /// Linear stops span the projections of the two extreme corners onto
+    /// the gradient axis. A radial unit is half the longer side. Centers
+    /// are relative to the bounds and may lie outside them.
+    ///
+    /// Use this with [`Renderer::fill_gradient_quad`] or a geometry fill.
+    /// Ordinary [`core::Background`] gradients retain their original sizing.
+    pub fn projected(gradient: core::Gradient, bounds: Rectangle) -> Self {
+        let position = |point: Point| {
+            Point::new(
+                bounds.x + bounds.width * point.x,
+                bounds.y + bounds.height * point.y,
+            )
+        };
+
+        match gradient {
+            core::Gradient::Linear(linear) => {
+                let (sin, cos) = linear.angle.0.sin_cos();
+                let span = bounds.width * sin.abs() + bounds.height * cos.abs();
+                let half = Vector::new(sin, -cos) * (span / 2.0);
+                let center = bounds.center();
+
+                Self::Linear(Linear {
+                    start: center - half,
+                    end: center + half,
+                    stops: linear.stops,
+                })
+            }
+            core::Gradient::Radial(radial) => Self::Radial(Radial {
+                center: position(radial.center),
+                radius: bounds.width.max(bounds.height) / 2.0 * radial.radius,
+                stops: radial.stops,
+            }),
+            core::Gradient::Conic(conic) => Self::Conic(Conic {
+                center: position(conic.center),
+                angle: conic.angle.0,
+                stops: conic.stops,
+            }),
+        }
+    }
+
+    /// Applies the translation and uniform scale of a drawing operation.
+    #[must_use]
+    pub fn transformed(mut self, transformation: Transformation) -> Self {
+        match &mut self {
+            Self::Linear(linear) => {
+                linear.start = linear.start * transformation;
+                linear.end = linear.end * transformation;
+            }
+            Self::Radial(radial) => {
+                radial.center = radial.center * transformation;
+                radial.radius *= transformation.scale_factor().abs();
+            }
+            Self::Conic(conic) => conic.center = conic.center * transformation,
+        }
+
+        self
+    }
+
     /// The ordered stops shared with a renderer's long-gradient storage.
     pub fn stops(&self) -> &Stops {
         match self {

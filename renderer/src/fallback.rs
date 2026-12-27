@@ -6,6 +6,7 @@ use crate::core::renderer;
 use crate::core::svg;
 use crate::core::{self, Background, Color, Image, Point, Rectangle, Size, Svg, Transformation};
 use crate::graphics::compositor;
+use crate::graphics::gradient;
 use crate::graphics::mesh;
 use crate::graphics::text;
 use crate::graphics::{self, Shell};
@@ -258,6 +259,16 @@ where
 
     fn draw_svg(&mut self, svg: Svg, bounds: Rectangle, clip_bounds: Rectangle) {
         delegate!(self, renderer, renderer.draw_svg(svg, bounds, clip_bounds));
+    }
+}
+
+impl<A, B> gradient::Renderer for Renderer<A, B>
+where
+    A: gradient::Renderer,
+    B: gradient::Renderer,
+{
+    fn fill_gradient_quad(&mut self, quad: renderer::Quad, gradient: graphics::Gradient) {
+        delegate!(self, renderer, renderer.fill_gradient_quad(quad, gradient));
     }
 }
 
