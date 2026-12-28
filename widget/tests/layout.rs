@@ -1,5 +1,5 @@
 //! Layout tests with the built-in widgets.
-use iced_widget::core::Length::{Fill, FillPortion};
+use iced_widget::core::Length::{Fill, FillPortion, Shrink};
 use iced_widget::core::layout;
 use iced_widget::core::widget::{self, Widget};
 use iced_widget::core::{Never, Pixels, Size, Theme};
@@ -12,6 +12,47 @@ const DEFAULT_LIMITS: layout::Limits = layout::Limits::new(
         height: 768.0,
     },
 );
+
+#[test]
+fn wrapping_row_justifies_each_line_inside_the_padding() {
+    assert_layout_eq(
+        row([60, 40, 60, 40, 130, 20].map(|width| space().width(width).height(10)))
+            .width(Fill.max(220))
+            .padding([4, 10])
+            .spacing(10)
+            .wrap()
+            .vertical_spacing(6)
+            .justify_between(),
+        node(
+            (0, 0),
+            (220, 50),
+            [
+                node((10, 4), (60, 10), []),
+                node((90, 4), (40, 10), []),
+                node((150, 4), (60, 10), []),
+                node((10, 20), (40, 10), []),
+                node((80, 20), (130, 10), []),
+                node((10, 36), (20, 10), []),
+            ],
+        ),
+    );
+}
+
+#[test]
+fn wrapping_row_justifies_within_its_resolved_width() {
+    assert_layout_eq(
+        row![space().width(90).height(10), space().width(50).height(10)]
+            .width(Shrink)
+            .spacing(10)
+            .wrap()
+            .justify_between(),
+        node(
+            (0, 0),
+            (150, 10),
+            [node((0, 0), (90, 10), []), node((100, 0), (50, 10), [])],
+        ),
+    );
+}
 
 #[test]
 fn layout_fill_max() {

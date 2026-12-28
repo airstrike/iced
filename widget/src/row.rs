@@ -148,6 +148,7 @@ impl<W> Row<W> {
             row: self,
             vertical_spacing: None,
             align_x: alignment::Horizontal::Left,
+            justify_between: false,
         }
     }
 }
@@ -334,6 +335,7 @@ pub struct Wrapping<W> {
     row: Row<W>,
     vertical_spacing: Option<f32>,
     align_x: alignment::Horizontal,
+    justify_between: bool,
 }
 
 impl<W> Wrapping<W> {
@@ -346,6 +348,16 @@ impl<W> Wrapping<W> {
     /// Sets the horizontal alignment of the wrapping [`Row`].
     pub fn align_x(mut self, align_x: impl Into<alignment::Horizontal>) -> Self {
         self.align_x = align_x.into();
+        self.justify_between = false;
+        self
+    }
+
+    /// Distributes the remaining width evenly between children on each line.
+    ///
+    /// [`Row::spacing`] sets the minimum gap for wrapping. A single child
+    /// stays at the start of its line. This replaces [`Self::align_x`].
+    pub fn justify_between(mut self) -> Self {
+        self.justify_between = true;
         self
     }
 }
@@ -433,6 +445,28 @@ where
             &mut tree.children,
         );
 
+        let size = limits.resolve(self.row.width, self.row.height, intrinsic_size);
+        tree.size = size.expand(self.row.padding);
+
+        if self.justify_between {
+            let left = self.row.padding.left;
+            // A line starts at the inset. Zero-width items with no spacing
+            // can share that position without starting another line.
+            for line in tree.children.chunk_by_mut(|prev, next| {
+                next.translation.x != left
+                    || (prev.translation.x == left && prev.size.width + spacing == 0.0)
+            }) {
+                let [_, .., last] = line else { continue };
+                let used = last.translation.x - left + last.size.width;
+                let extra = (size.width - used).max(0.0) / (line.len() - 1) as f32;
+
+                for (index, child) in line.iter_mut().enumerate().skip(1) {
+                    child.translation.x += index as f32 * extra;
+                }
+            }
+            return;
+        }
+
         let align_factor = match self.align_x {
             alignment::Horizontal::Left => 0.0,
             alignment::Horizontal::Center => 2.0,
@@ -464,10 +498,6 @@ where
                 }
             }
         }
-
-        let size = limits.resolve(self.row.width, self.row.height, intrinsic_size);
-
-        tree.size = size.expand(self.row.padding);
     }
 
     fn operate(
