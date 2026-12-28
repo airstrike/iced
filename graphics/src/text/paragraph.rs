@@ -143,6 +143,10 @@ impl Paragraph {
     }
 }
 
+fn resolved_font<Content>(text: &Text<Content>) -> Font {
+    text.font.weight(text.weight.unwrap_or(text.font.weight))
+}
+
 impl core::text::Paragraph for Paragraph {
     fn with_text(text: Text<&str>) -> Self {
         log::trace!("Allocating plain paragraph: {}", text.content);
@@ -177,10 +181,7 @@ impl core::text::Paragraph for Paragraph {
             text.bounds.height * hint_factor,
         ));
 
-        let font = match text.weight {
-            Some(weight) => text.font.weight(weight),
-            None => text.font,
-        };
+        let font = resolved_font(&text);
 
         buffer.set_text(
             text.content,
@@ -206,7 +207,7 @@ impl core::text::Paragraph for Paragraph {
             buffer,
             hint,
             hint_factor,
-            font: text.font,
+            font,
             align_x: text.align_x,
             align_y: text.align_y,
             shaping: text.shaping,
@@ -257,6 +258,7 @@ impl core::text::Paragraph for Paragraph {
 
         buffer.set_wrap(text::to_wrap(text.wrapping));
 
+        let font = resolved_font(&text);
         buffer.set_rich_text(
             text.content.iter().enumerate().map(|(i, span)| {
                 let span_features = if span.font_features.is_empty() {
@@ -272,7 +274,7 @@ impl core::text::Paragraph for Paragraph {
                 };
 
                 let attrs = text::to_attributes(
-                    span.font.unwrap_or(text.font),
+                    span.font.unwrap_or(font),
                     span.letter_spacing.unwrap_or(text.letter_spacing),
                     span_features,
                     span_variations,
@@ -314,7 +316,7 @@ impl core::text::Paragraph for Paragraph {
                 (span.text.as_ref(), attrs)
             }),
             &text::to_attributes(
-                text.font,
+                font,
                 text.letter_spacing,
                 &text.font_features,
                 &text.font_variations,
@@ -332,7 +334,7 @@ impl core::text::Paragraph for Paragraph {
             buffer,
             hint,
             hint_factor,
-            font: text.font,
+            font,
             align_x: text.align_x,
             align_y: text.align_y,
             shaping: text.shaping,
@@ -396,7 +398,7 @@ impl core::text::Paragraph for Paragraph {
             || metrics.font_size != text.size.0 * paragraph.hint_factor
             || metrics.line_height
                 != text.line_height.to_absolute(text.size).0 * paragraph.hint_factor
-            || paragraph.font != text.font
+            || paragraph.font != resolved_font(&text)
             || paragraph.shaping != text.shaping
             || paragraph.wrapping != text.wrapping
             || paragraph.ellipsis != text.ellipsis
@@ -947,8 +949,8 @@ mod tests {
     use crate::core::text::Paragraph as _;
     use std::slice;
 
-    fn rich_paragraph(content: &[Span<'_, ()>]) -> Paragraph {
-        let text = Text {
+    fn recipe<Content>(content: Content) -> Text<Content> {
+        Text {
             content,
             bounds: Size::new(1000.0, f32::INFINITY),
             size: Pixels(20.0),
@@ -964,9 +966,26 @@ mod tests {
             font_variations: Vec::new(),
             weight: None,
             hint_factor: None,
-        };
+        }
+    }
 
-        Paragraph::with_spans(text)
+    fn rich_paragraph(content: &[Span<'_, ()>]) -> Paragraph {
+        Paragraph::with_spans(recipe(content))
+    }
+
+    #[test]
+    fn changing_only_the_weight_reshapes_unchanged_text() {
+        let mut text = recipe("Forecast");
+        let mut paragraph = core::text::paragraph::Plain::<Paragraph>::new(
+            text.with_content(text.content.to_owned()),
+        );
+
+        text.weight = Some(font::Weight::Bold);
+        assert!(paragraph.update(text.clone()));
+        assert!(!paragraph.update(text.clone()));
+
+        text.weight = None;
+        assert!(paragraph.update(text));
     }
 
     #[test]
