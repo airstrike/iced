@@ -315,8 +315,10 @@ impl Renderer {
                             let transformation = Transformation::scale(viewport.scale_factor())
                                 * item.transformation();
 
+                            // The item transform places local canvas text.
+                            // Layer bounds already include that translation.
                             let Some(clip_bounds) = (*clip_bounds * transformation)
-                                .intersection(&(layer.bounds * transformation))
+                                .intersection(&(layer.bounds * viewport.scale_factor()))
                             else {
                                 continue;
                             };
@@ -1163,6 +1165,37 @@ mod damage_clip {
             pixel(&back, physical, green_center, green_center),
             [0, 0, 255, 255]
         );
+    }
+
+    #[cfg(feature = "geometry")]
+    #[test]
+    fn translated_canvas_text_shares_the_layer_clip() {
+        use iced_graphics::geometry::{Frame, Renderer as _, Text};
+
+        for factor in [1., 2.] {
+            let mut renderer = Renderer::new(renderer::Settings::default());
+            let bounds = Rectangle::new(Point::new(20., 40.), Size::new(70., 30.));
+            renderer.with_layer(bounds, |renderer| {
+                let mut frame = Frame::new(renderer, bounds.size());
+                frame.fill_text(Text {
+                    content: "Map".into(),
+                    color: Color::BLACK,
+                    position: Point::new(2., 2.),
+                    ..Text::default()
+                });
+                renderer.with_translation(bounds.position() - Point::ORIGIN, |renderer| {
+                    renderer.draw_geometry(frame.into_geometry());
+                });
+            });
+            let side = (100. * factor) as u32;
+            let pixels = renderer::Headless::screenshot(
+                &mut renderer,
+                Size::new(side, side),
+                factor,
+                Color::WHITE,
+            );
+            assert!(pixels.chunks_exact(4).any(|pixel| pixel[0] < 128));
+        }
     }
 
     #[test]
