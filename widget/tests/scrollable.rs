@@ -1080,6 +1080,53 @@ fn element_xy(
 }
 
 #[test]
+fn embedded_scrollbars_can_trigger_each_other_and_reach_both_ends() {
+    for (width, height) in [(1020, 300), (1100, 196)] {
+        let mut simulator = simulate(element_xy(width, height).spacing(0));
+        simulator.point_at(Point::new(500.0, 100.0));
+        let _ = simulator.scroll(ScrollDelta::Pixels {
+            x: -500.0,
+            y: -500.0,
+        });
+
+        let viewport = simulator.into_messages().last().unwrap().viewport;
+        assert_eq!(viewport.bounds.size(), Size::new(1014.0, 190.0));
+        assert_eq!(
+            viewport.absolute_offset(),
+            AbsoluteOffset {
+                x: width as f32 - 1014.0,
+                y: height as f32 - 190.0,
+            }
+        );
+    }
+}
+
+#[test]
+fn embedded_rails_keep_their_hit_targets_at_the_outer_edges() {
+    let mut simulator = simulate(
+        element_xy(2000, 1000)
+            .direction(Direction::Both {
+                vertical: Scrollbar::new().scroller_width(12).margin(2).spacing(4),
+                horizontal: Scrollbar::new().spacing(2),
+            })
+            .click_to_scroll(true),
+    );
+
+    simulator.point_at(Point::new(1019.0, 180.0));
+    let _ = simulator.simulate(iced_test::simulator::click());
+    simulator.point_at(Point::new(1000.0, 195.0));
+    let _ = simulator.simulate(iced_test::simulator::click());
+
+    let scroll = simulator.into_messages().last().unwrap();
+    assert_eq!(scroll.source, Source::Scrollbar);
+    assert_eq!(scroll.viewport.bounds.size(), Size::new(1004.0, 188.0));
+    assert_eq!(
+        scroll.viewport.absolute_offset(),
+        AbsoluteOffset { x: 996.0, y: 812.0 }
+    );
+}
+
+#[test]
 fn snap_to_end_with_smooth_behavior_preserves_other_axis_snappedness() {
     let mut simulator = simulate(element_xy(2000, 3000));
 
