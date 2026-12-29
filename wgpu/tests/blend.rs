@@ -628,3 +628,41 @@ fn rounded_content_preserves_pixel_edges_at_fractional_origins() {
         );
     }
 }
+
+/// An atlas split through the centre of a pixel must cover it exactly
+/// once. Half opacity exposes both a missing and a double draw.
+#[cfg(feature = "image")]
+#[test]
+fn fragmented_images_cover_each_pixel_once() {
+    use iced_wgpu::core::image::{self, Renderer as _};
+
+    let Some(mut renderer) = headless() else {
+        return;
+    };
+
+    for (width, height) in [(4096, 8), (8, 4096)] {
+        let pixels = vec![255; (width * height * 4) as usize];
+        let handle = image::Handle::from_rgba(width, height, pixels);
+        let _allocation = renderer.load_image(&handle).expect("load the image");
+
+        for length in [13, 14, 15] {
+            let size = if width > height {
+                Size::new(length, height)
+            } else {
+                Size::new(width, length)
+            };
+            let bounds = Rectangle::with_size(Size::new(size.width as f32, size.height as f32));
+            let pixels = draw(&mut renderer, size, |renderer| {
+                let image = image::Image::new(&handle).opacity(0.5);
+                renderer.draw_image(image, bounds, bounds);
+            });
+
+            for (i, pixel) in pixels.iter().enumerate() {
+                assert!(
+                    (127..=128).contains(&pixel[3]),
+                    "{size:?} pixel {i}: {pixel:?}"
+                );
+            }
+        }
+    }
+}

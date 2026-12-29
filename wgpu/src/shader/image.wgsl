@@ -27,6 +27,7 @@ struct VertexOutput {
     @location(3) @interpolate(flat) layer: i32,
     @location(4) @interpolate(flat) opacity: f32,
     @location(5) uv: vec2<f32>,
+    @location(6) @interpolate(flat) rotation: f32,
 }
 
 @vertex
@@ -88,6 +89,7 @@ fn vs_main(input: VertexInput) -> VertexOutput {
     out.atlas = vec4(input.atlas_pos, input.atlas_pos + input.atlas_scale);
     out.layer = input.layer;
     out.opacity = input.opacity;
+    out.rotation = input.rotation;
 
     return out;
 }
@@ -102,7 +104,11 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
     let d = rounded_frame_distance(fragment - position - half_size, half_size, input.border_radius);
 
     let antialias: f32 = clamp(1.0 - d, 0.0, 1.0);
-    let inside = all(input.uv >= input.atlas.xy) && all(input.uv <= input.atlas.zw);
+    // The rasterizer already clips an unrotated tile. At a shared edge
+    // through a pixel centre, interpolated UVs can fall just outside the
+    // atlas region and reject the only tile covering that pixel.
+    let inside = input.rotation == 0.0 ||
+        (all(input.uv >= input.atlas.xy) && all(input.uv <= input.atlas.zw));
 
     let sample = textureSample(u_texture, u_sampler, input.uv, input.layer) * vec4<f32>(1.0, 1.0, 1.0, antialias * input.opacity * f32(inside));
     return premultiply(sample);
