@@ -5,7 +5,7 @@ use crate::text::{
     Alignment, Decoration, Difference, Ellipsis, Hit, LineHeight, Mark, Shaping, Span, Target,
     Text, Wrapping,
 };
-use crate::{Em, Font, Pixels, Point, Rectangle, Size};
+use crate::{Font, LetterSpacing, Pixels, Point, Rectangle, Size};
 
 use std::ops::Range;
 
@@ -52,7 +52,7 @@ pub trait Paragraph: Sized + Default {
     fn shaping(&self) -> Shaping;
 
     /// Returns the letter spacing of the [`Paragraph`].
-    fn letter_spacing(&self) -> Em;
+    fn letter_spacing(&self) -> LetterSpacing;
 
     /// Returns the font features of the [`Paragraph`].
     fn font_features(&self) -> &[font::Feature];

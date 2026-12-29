@@ -12,7 +12,9 @@ pub use cosmic_text;
 use crate::core::alignment;
 use crate::core::font::{self, Font};
 use crate::core::text::{Alignment, Ellipsis, Shaping, Wrapping};
-use crate::core::{Color, Em, Padding, Pixels, Point, Rectangle, Size, Transformation};
+use crate::core::{
+    Color, Em, LetterSpacing, Padding, Pixels, Point, Rectangle, Size, Transformation,
+};
 use crate::rich;
 
 use std::borrow::Cow;
@@ -74,7 +76,7 @@ pub enum Text {
         /// The ellipsis strategy of the text.
         ellipsis: Ellipsis,
         /// The letter spacing of the text.
-        letter_spacing: Em,
+        letter_spacing: LetterSpacing,
         /// The font features of the text.
         font_features: Vec<font::Feature>,
         /// The font variations of the text.

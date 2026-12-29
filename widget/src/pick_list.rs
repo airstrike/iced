@@ -163,7 +163,7 @@ where
     line_height: Option<text::LineHeight>,
     shaping: text::Shaping,
     ellipsis: text::Ellipsis,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font: Option<Font>,
     handle: Handle,
@@ -198,7 +198,7 @@ where
             line_height: None,
             shaping: text::Shaping::default(),
             ellipsis: text::Ellipsis::End,
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             font: None,
             handle: Handle::default(),
@@ -258,7 +258,7 @@ where
     }
 
     /// Sets the letter spacing of the [`PickList`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }
@@ -678,7 +678,7 @@ where
                     shaping,
                     wrapping: text::Wrapping::None,
                     ellipsis: text::Ellipsis::None,
-                    letter_spacing: crate::core::Em::default(),
+                    letter_spacing: crate::core::LetterSpacing::default(),
                     font_features: Vec::new(),
                     font_variations: Vec::new(),
                     weight: None,

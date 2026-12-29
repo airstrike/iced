@@ -1,6 +1,6 @@
 //! Cache text.
 use crate::core::font;
-use crate::core::{Em, Font, Size};
+use crate::core::{Font, LetterSpacing, Pixels, Size};
 use crate::text;
 
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
@@ -65,7 +65,7 @@ impl Cache {
                 key.content,
                 &text::to_attributes(
                     key.font,
-                    key.letter_spacing,
+                    key.letter_spacing.to_em(Pixels(key.size)),
                     key.font_features,
                     key.font_variations,
                 ),
@@ -137,7 +137,7 @@ pub struct Key<'a> {
     /// The alignment of the text.
     pub align_x: text::Alignment,
     /// The letter spacing of the text.
-    pub letter_spacing: Em,
+    pub letter_spacing: LetterSpacing,
     /// The font features of the text.
     pub font_features: &'a [font::Feature],
     /// The font variations of the text.
@@ -158,7 +158,11 @@ impl Key<'_> {
         self.bounds.height.to_bits().hash(&mut hasher);
         self.shaping.hash(&mut hasher);
         self.align_x.hash(&mut hasher);
-        self.letter_spacing.0.to_bits().hash(&mut hasher);
+        self.letter_spacing
+            .to_em(Pixels(self.size))
+            .0
+            .to_bits()
+            .hash(&mut hasher);
         self.font_features.hash(&mut hasher);
         self.font_variations.hash(&mut hasher);
 
@@ -176,4 +180,36 @@ pub struct Entry {
     pub buffer: cosmic_text::Buffer,
     /// The minimum bounds of the text.
     pub min_bounds: Size,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letter_spacing_keys_follow_the_shaped_distance() {
+        let key = Key {
+            content: "Forecast",
+            size: 20.0,
+            line_height: 24.0,
+            bounds: Size::new(400.0, 32.0),
+            font: Font::default(),
+            align_x: text::Alignment::default(),
+            shaping: text::Shaping::default(),
+            wrapping: text::Wrapping::default(),
+            ellipsis: text::Ellipsis::default(),
+            letter_spacing: Pixels(1.0).into(),
+            font_features: &[],
+            font_variations: &[],
+        };
+        let hash = |letter_spacing| {
+            Key {
+                letter_spacing,
+                ..key
+            }
+            .hash(FxHasher::default())
+        };
+        assert_eq!(hash(key.letter_spacing), hash(0.05.into()));
+        assert_ne!(hash(key.letter_spacing), hash(1.0.into()));
+    }
 }

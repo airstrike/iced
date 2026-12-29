@@ -16,7 +16,7 @@ pub struct Style {
     /// Override text color.
     pub color: Option<crate::Color>,
     /// Override letter spacing.
-    pub letter_spacing: Option<f32>,
+    pub letter_spacing: Option<crate::LetterSpacing>,
     /// Optical sizing mode.
     pub optical_size: Option<crate::font::OpticalSize>,
 }

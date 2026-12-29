@@ -37,7 +37,7 @@ pub struct Layout<'a> {
     pub alignment: Alignment,
     pub multiline: Option<Wrapping>,
     pub is_secure: bool,
-    pub letter_spacing: crate::Em,
+    pub letter_spacing: crate::LetterSpacing,
     pub font_features: &'a [crate::font::Feature],
 }
 

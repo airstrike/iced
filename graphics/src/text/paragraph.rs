@@ -7,7 +7,7 @@ use crate::core::font;
 use crate::core::text::{
     Alignment, Decoration, Ellipsis, Hit, LineHeight, Mark, Shaping, Span, Target, Text, Wrapping,
 };
-use crate::core::{Em, Font, Padding, Pixels, Point, Rectangle, Size};
+use crate::core::{Font, LetterSpacing, Padding, Pixels, Point, Rectangle, Size};
 use crate::text;
 
 use std::fmt;
@@ -31,7 +31,7 @@ struct Internal {
     min_bounds: Size,
     overflow: Padding,
     version: text::Version,
-    letter_spacing: Em,
+    letter_spacing: LetterSpacing,
     font_features: Vec<font::Feature>,
     font_variations: Vec<font::Variation>,
     hint: bool,
@@ -187,7 +187,7 @@ impl core::text::Paragraph for Paragraph {
             text.content,
             &text::to_attributes(
                 font,
-                text.letter_spacing,
+                text.letter_spacing.to_em(text.size),
                 &text.font_features,
                 &text.font_variations,
             ),
@@ -273,27 +273,26 @@ impl core::text::Paragraph for Paragraph {
                     &span.font_variations
                 };
 
+                let size = span.size.unwrap_or(text.size);
                 let attrs = text::to_attributes(
                     span.font.unwrap_or(font),
-                    span.letter_spacing.unwrap_or(text.letter_spacing),
+                    span.letter_spacing
+                        .unwrap_or(text.letter_spacing)
+                        .to_em(size),
                     span_features,
                     span_variations,
                 );
 
                 let attrs = match (span.size, span.line_height) {
                     (None, None) => attrs,
-                    _ => {
-                        let size = span.size.unwrap_or(text.size);
-
-                        attrs.metrics(cosmic_text::Metrics::new(
-                            f32::from(size) * hint_factor,
-                            f32::from(
-                                span.line_height
-                                    .unwrap_or(text.line_height)
-                                    .to_absolute(size),
-                            ) * hint_factor,
-                        ))
-                    }
+                    _ => attrs.metrics(cosmic_text::Metrics::new(
+                        f32::from(size) * hint_factor,
+                        f32::from(
+                            span.line_height
+                                .unwrap_or(text.line_height)
+                                .to_absolute(size),
+                        ) * hint_factor,
+                    )),
                 };
 
                 let attrs = if let Some(color) = span.color {
@@ -317,7 +316,7 @@ impl core::text::Paragraph for Paragraph {
             }),
             &text::to_attributes(
                 font,
-                text.letter_spacing,
+                text.letter_spacing.to_em(text.size),
                 &text.font_features,
                 &text.font_variations,
             ),
@@ -456,7 +455,7 @@ impl core::text::Paragraph for Paragraph {
         self.0.shaping
     }
 
-    fn letter_spacing(&self) -> Em {
+    fn letter_spacing(&self) -> LetterSpacing {
         self.0.letter_spacing
     }
 
@@ -898,7 +897,7 @@ impl Default for Internal {
             min_bounds: Size::ZERO,
             overflow: Padding::ZERO,
             version: text::Version::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             hint: false,
@@ -961,7 +960,7 @@ mod tests {
             shaping: Shaping::default(),
             wrapping: Wrapping::default(),
             ellipsis: Ellipsis::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             weight: None,
@@ -971,6 +970,24 @@ mod tests {
 
     fn rich_paragraph(content: &[Span<'_, ()>]) -> Paragraph {
         Paragraph::with_spans(recipe(content))
+    }
+
+    #[test]
+    fn letter_spacing_uses_each_runs_logical_font_size() {
+        let spans: [Span<'_, ()>; 3] = [
+            Span::new("A"),
+            Span::new("B").size(10.0),
+            Span::new("C").size(10.0).letter_spacing(-0.04),
+        ];
+        let mut text = recipe(spans.as_slice());
+        text.letter_spacing = Pixels(-1.0).into();
+        text.hint_factor = Some(2.0);
+        let paragraph = Paragraph::with_spans(text);
+        let attrs = paragraph.buffer().lines[0].attrs_list();
+        let at = |i| attrs.get_span(i).letter_spacing_opt.map(|s| s.0);
+        assert_eq!(at(0), Some(-0.05));
+        assert_eq!(at(1), Some(-0.1));
+        assert_eq!(at(2), Some(-0.04));
     }
 
     #[test]
@@ -1056,7 +1073,7 @@ the end",
             shaping: Shaping::Advanced,
             wrapping: Wrapping::Word,
             ellipsis: Ellipsis::None,
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             weight: None,
@@ -1109,7 +1126,7 @@ the end",
             shaping: Shaping::default(),
             wrapping: Wrapping::default(),
             ellipsis: Ellipsis::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             weight: None,

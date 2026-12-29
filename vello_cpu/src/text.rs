@@ -1,7 +1,7 @@
 use crate::core::alignment;
 use crate::core::font;
 use crate::core::text::{Alignment, Ellipsis, Shaping, Wrapping};
-use crate::core::{Color, Em, Font, Pixels, Point, Rectangle, Transformation};
+use crate::core::{Color, Font, LetterSpacing, Pixels, Point, Rectangle, Transformation};
 use crate::graphics::rich;
 use crate::graphics::text::cache::{self, Cache};
 use crate::graphics::text::cosmic_text;
@@ -128,7 +128,7 @@ impl Pipeline {
         shaping: Shaping,
         wrapping: Wrapping,
         ellipsis: Ellipsis,
-        letter_spacing: Em,
+        letter_spacing: LetterSpacing,
         font_features: &[font::Feature],
         font_variations: &[font::Variation],
         renderer: &mut vello_cpu::RenderContext,

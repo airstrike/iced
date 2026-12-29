@@ -3,7 +3,7 @@ use crate::core::font;
 use crate::core::text::editor::{self, Action, Cursor, Direction, Edit, Motion, Selection};
 use crate::core::text::highlighter;
 use crate::core::text::{Alignment, LineHeight, Parser, Position, Wrapping};
-use crate::core::{Em, Font, Pixels, Point, Size};
+use crate::core::{Em, Font, LetterSpacing, Pixels, Point, Size};
 use crate::text;
 
 use cosmic_text::Edit as _;
@@ -708,7 +708,7 @@ impl editor::Editor for Editor {
         new_font: Font,
         new_size: Pixels,
         new_line_height: LineHeight,
-        new_letter_spacing: Em,
+        new_letter_spacing: LetterSpacing,
         new_font_features: Vec<font::Feature>,
         new_wrapping: Wrapping,
         new_alignment: Alignment,
@@ -730,6 +730,8 @@ impl editor::Editor for Editor {
                 internal.version = font_system.version();
                 internal.topmost_line_changed = Some(0);
             }
+
+            let new_letter_spacing = new_letter_spacing.to_em(new_size);
 
             if new_font != internal.font
                 || new_letter_spacing != internal.letter_spacing
@@ -973,6 +975,7 @@ impl Default for Editor {
 impl PartialEq for Internal {
     fn eq(&self, other: &Self) -> bool {
         self.font == other.font
+            && self.letter_spacing == other.letter_spacing
             && self.bounds == other.bounds
             && buffer_from_editor(&self.editor).metrics()
                 == buffer_from_editor(&other.editor).metrics()
@@ -1352,7 +1355,7 @@ mod tests {
             Font::default(),
             Pixels(16.0),
             LineHeight::default(),
-            Em::default(),
+            LetterSpacing::default(),
             Vec::new(),
             Wrapping::Word,
             Alignment::Default,

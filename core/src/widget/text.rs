@@ -32,7 +32,8 @@ use crate::widget::operation;
 use crate::widget::tree::{self, Tree};
 use crate::window;
 use crate::{
-    Color, Em, Event, Font, Layout, Length, Pixels, Point, Rectangle, Size, Theme, Widget,
+    Color, Event, Font, Layout, Length, LetterSpacing, Pixels, Point, Rectangle, Size, Theme,
+    Widget,
 };
 
 use std::ops::Range;
@@ -178,7 +179,7 @@ where
     }
 
     /// Sets the letter spacing of the [`Text`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<LetterSpacing>) -> Self {
         self.format.letter_spacing = letter_spacing.into();
         self
     }
@@ -555,7 +556,7 @@ pub struct Format {
     pub shaping: Shaping,
     pub wrapping: Wrapping,
     pub ellipsis: Ellipsis,
-    pub letter_spacing: Em,
+    pub letter_spacing: LetterSpacing,
     pub font_features: Vec<font::Feature>,
     pub font_variations: Vec<font::Variation>,
     /// Optional weight override — applied to the resolved font without
@@ -576,7 +577,7 @@ impl Default for Format {
             shaping: Shaping::default(),
             wrapping: Wrapping::default(),
             ellipsis: Ellipsis::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             weight: None,

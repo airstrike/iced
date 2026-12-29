@@ -17,7 +17,9 @@ pub use parser::Parser;
 
 use crate::alignment;
 use crate::font;
-use crate::{Background, Border, Color, Em, Font, Padding, Pixels, Point, Rectangle, Size};
+use crate::{
+    Background, Border, Color, Font, LetterSpacing, Padding, Pixels, Point, Rectangle, Size,
+};
 
 use std::borrow::Cow;
 use std::hash::{Hash, Hasher};
@@ -69,7 +71,7 @@ pub struct Text<Content = String> {
     pub ellipsis: Ellipsis,
 
     /// The letter spacing of the [`Text`].
-    pub letter_spacing: Em,
+    pub letter_spacing: LetterSpacing,
 
     /// The OpenType font features of the [`Text`].
     pub font_features: Vec<font::Feature>,
@@ -465,7 +467,7 @@ pub struct Span<'a, Link = ()> {
     /// Whether the [`Span`] should be struck through or not.
     pub strikethrough: bool,
     /// The letter spacing of the [`Span`].
-    pub letter_spacing: Option<Em>,
+    pub letter_spacing: Option<LetterSpacing>,
     /// The OpenType font features of the [`Span`].
     pub font_features: Vec<font::Feature>,
     /// The font variation axis settings of the [`Span`].
@@ -615,7 +617,7 @@ impl<'a, Link> Span<'a, Link> {
     }
 
     /// Sets the letter spacing of the [`Span`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<LetterSpacing>) -> Self {
         self.letter_spacing = Some(letter_spacing.into());
         self
     }

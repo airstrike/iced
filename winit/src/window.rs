@@ -18,7 +18,7 @@ use crate::core::text;
 use crate::core::theme;
 use crate::core::time::{Duration, Instant};
 use crate::core::{
-    Color, Em, InputMethod, Padding, Point, Rectangle, Renderer, Size, Text, Vector,
+    Color, InputMethod, LetterSpacing, Padding, Point, Rectangle, Renderer, Size, Text, Vector,
 };
 use crate::cursor;
 use crate::graphics::Compositor;
@@ -568,7 +568,7 @@ where
                 shaping: text::Shaping::Advanced,
                 wrapping: text::Wrapping::None,
                 ellipsis: text::Ellipsis::None,
-                letter_spacing: Em::ZERO,
+                letter_spacing: LetterSpacing::ZERO,
                 font_features: Vec::new(),
                 font_variations: Vec::new(),
                 weight: None,

@@ -94,7 +94,7 @@ where
     line_height: Option<text::LineHeight>,
     shaping: text::Shaping,
     wrapping: text::Wrapping,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font: Option<Font>,
     icon: Icon,
@@ -127,7 +127,7 @@ where
             line_height: None,
             shaping: text::Shaping::default(),
             wrapping: text::Wrapping::default(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             font: None,
             icon: Icon {
@@ -217,7 +217,7 @@ where
     }
 
     /// Sets the letter spacing of the [`Checkbox`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }
@@ -462,7 +462,7 @@ where
                         shaping: *shaping,
                         wrapping: text::Wrapping::default(),
                         ellipsis: text::Ellipsis::default(),
-                        letter_spacing: crate::core::Em::default(),
+                        letter_spacing: crate::core::LetterSpacing::default(),
                         font_features: Vec::new(),
                         font_variations: Vec::new(),
                         weight: None,

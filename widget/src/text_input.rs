@@ -91,7 +91,7 @@ where
     padding: Padding,
     size: Option<Pixels>,
     line_height: Option<text::LineHeight>,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     alignment: text::Alignment,
     multiline: Option<text::Wrapping>,
@@ -127,7 +127,7 @@ where
             padding: DEFAULT_PADDING,
             size: None,
             line_height: None,
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             alignment: text::Alignment::Default,
             multiline: None,
@@ -230,7 +230,7 @@ where
     }
 
     /// Sets the letter spacing of the [`TextInput`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }

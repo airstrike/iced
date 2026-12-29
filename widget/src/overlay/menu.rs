@@ -36,7 +36,7 @@ where
     line_height: Option<text::LineHeight>,
     shaping: text::Shaping,
     ellipsis: text::Ellipsis,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font: Option<Font>,
     class: &'a <Theme as Catalog>::Class<'b>,
@@ -74,7 +74,7 @@ where
             line_height: None,
             shaping: text::Shaping::default(),
             ellipsis: text::Ellipsis::default(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             font: None,
             class,
@@ -124,7 +124,7 @@ where
     }
 
     /// Sets the letter spacing of the [`Menu`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }
@@ -398,7 +398,7 @@ where
     line_height: Option<text::LineHeight>,
     shaping: text::Shaping,
     ellipsis: text::Ellipsis,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font: Option<Font>,
     class: &'a <Theme as Catalog>::Class<'b>,

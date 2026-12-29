@@ -34,7 +34,7 @@ where
     align_y: alignment::Vertical,
     wrapping: Wrapping,
     ellipsis: Ellipsis,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font_variations: Vec<crate::core::font::Variation>,
     class: Theme::Class<'a>,
@@ -62,7 +62,7 @@ where
             align_y: alignment::Vertical::Top,
             wrapping: Wrapping::default(),
             ellipsis: Ellipsis::default(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             font_variations: Vec::new(),
             class: Theme::default(),
@@ -142,7 +142,7 @@ where
     }
 
     /// Sets the letter spacing of the [`Rich`] text.
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }
@@ -620,7 +620,7 @@ fn layout<Link, Renderer>(
     align_y: alignment::Vertical,
     wrapping: Wrapping,
     ellipsis: Ellipsis,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     font_variations: Vec<crate::core::font::Variation>,
 ) -> Size

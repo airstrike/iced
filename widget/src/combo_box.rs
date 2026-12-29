@@ -149,7 +149,7 @@ where
     shaping: text::Shaping,
     ellipsis: text::Ellipsis,
     input_class: <Theme as text_input::Catalog>::Class<'a>,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     align_x: text::Alignment,
     menu_class: <Theme as menu::Catalog>::Class<'a>,
@@ -189,7 +189,7 @@ where
             shaping: text::Shaping::default(),
             ellipsis: text::Ellipsis::End,
             input_class: <Theme as Catalog>::default_input(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             align_x: text::Alignment::Default,
             menu_class: <Theme as Catalog>::default_menu(),
@@ -289,7 +289,7 @@ where
     }
 
     /// Sets the letter spacing of the [`ComboBox`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }

@@ -34,7 +34,7 @@ use crate::core::text::rich_editor::{
     self, Action, Cursor, Direction, Edit, Motion, Position, Selection, paragraph, span::Style,
 };
 use crate::core::text::{Alignment, LineHeight, Wrapping};
-use crate::core::{Color, Em, Font, Padding, Pixels, Point, Rectangle, Size};
+use crate::core::{Color, Em, Font, LetterSpacing, Padding, Pixels, Point, Rectangle, Size};
 use crate::text;
 
 use cosmic_text::Edit as _;
@@ -57,7 +57,8 @@ struct Internal {
     hint: bool,
     hint_factor: f32,
     version: text::Version,
-    letter_spacing: Em,
+    letter_spacing: LetterSpacing,
+    tracking: Tracking,
     font_features: Vec<font::Feature>,
     font_variations: Vec<font::Variation>,
     line_height_ratio: f32,
@@ -533,7 +534,7 @@ impl rich_editor::Editor for Editor {
         new_font: Font,
         new_size: Pixels,
         new_line_height: LineHeight,
-        new_letter_spacing: Em,
+        new_letter_spacing: LetterSpacing,
         new_font_features: Vec<font::Feature>,
         new_font_variations: Vec<font::Variation>,
         new_wrapping: Wrapping,
@@ -555,9 +556,11 @@ impl rich_editor::Editor for Editor {
                 internal.version = font_system.version();
             }
 
-            // Unlike the regular editor, we do NOT reset AttrsList when
-            // font/letter_spacing/features change — that would destroy
-            // all rich formatting. Just update the stored values.
+            let resized = new_size.0 * internal.hint_factor != buffer.metrics().font_size;
+            let tracking_changed = new_letter_spacing != internal.letter_spacing
+                || (resized && !internal.tracking.pixels.is_empty());
+
+            // Rebase inherited attributes without replacing the authored spans.
             if new_font != internal.font
                 || new_letter_spacing != internal.letter_spacing
                 || new_font_features != internal.font_features
@@ -572,12 +575,13 @@ impl rich_editor::Editor for Editor {
                 internal.font_variations = new_font_variations;
             }
 
-            if new_default_style != internal.default_style {
+            let restyle = new_default_style != internal.default_style;
+            if restyle || tracking_changed {
                 internal.default_style = new_default_style;
 
                 let base_attrs = text::to_attributes(
                     internal.font,
-                    internal.letter_spacing,
+                    Em::ZERO,
                     &internal.font_features,
                     &internal.font_variations,
                 );
@@ -587,17 +591,35 @@ impl rich_editor::Editor for Editor {
                     internal.line_height_ratio,
                 );
 
+                let tracking = &mut internal.tracking;
+                let spacing = internal.default_style.letter_spacing.or_else(|| {
+                    (new_letter_spacing != LetterSpacing::ZERO).then_some(new_letter_spacing)
+                });
                 for line in buffer.lines.iter_mut() {
                     let old_defaults = line.attrs_list().defaults();
+                    let mut defaults = if restyle {
+                        default_attrs.clone()
+                    } else {
+                        old_defaults.clone()
+                    };
+                    let spacing = if Explicit::from_bits_truncate(old_defaults.metadata)
+                        .contains(Explicit::PARAGRAPH_TRACKING)
+                    {
+                        defaults.metadata = old_defaults.metadata;
+                        tracking.get(&old_defaults)
+                    } else {
+                        spacing
+                    };
+                    tracking.apply(&mut defaults, spacing, new_size);
                     let old_spans: Vec<_> = line
                         .attrs_list()
                         .spans()
                         .into_iter()
                         .map(|(range, span)| (range.clone(), span.as_attrs()))
                         .collect();
-                    let mut new_list = cosmic_text::AttrsList::new(&default_attrs);
+                    let mut new_list = cosmic_text::AttrsList::new(&defaults);
                     for (range, mut attrs) in old_spans {
-                        rebase_attrs(&mut attrs, &old_defaults, &default_attrs);
+                        rebase_attrs(&mut attrs, &old_defaults, &defaults, tracking, new_size);
                         new_list.add_span(range, &attrs);
                     }
                     let _ = line.set_attrs_list(new_list);
@@ -672,12 +694,21 @@ impl rich_editor::Editor for Editor {
                 internal.register_font(font);
             }
             let buffer = buffer_mut_from_editor(&mut internal.document);
+            let size = Pixels(buffer.metrics().font_size / internal.hint_factor);
             if let Some(buffer_line) = buffer.lines.get_mut(line) {
                 let base = buffer_line.attrs_list().defaults();
                 let mut attrs = style_to_attrs(style, &base, internal.line_height_ratio);
-                if !buffer_line.text().is_empty() {
-                    attrs.metadata = Explicit::from_style(style).bits();
-                }
+                attrs.metadata = if !buffer_line.text().is_empty() {
+                    Explicit::from_style(style).bits()
+                } else if style.letter_spacing.is_some() {
+                    Explicit::PARAGRAPH_TRACKING.bits()
+                } else {
+                    base.metadata
+                };
+                let spacing = style
+                    .letter_spacing
+                    .or_else(|| internal.tracking.get(&base));
+                internal.tracking.apply(&mut attrs, spacing, size);
 
                 if buffer_line.text().is_empty() {
                     // Empty lines have no characters to span. Update the
@@ -722,7 +753,7 @@ impl rich_editor::Editor for Editor {
                 // Set default attrs for the line
                 let base_attrs = text::to_attributes(
                     internal.font,
-                    internal.letter_spacing,
+                    Em::ZERO,
                     &internal.font_features,
                     &internal.font_variations,
                 );
@@ -737,6 +768,20 @@ impl rich_editor::Editor for Editor {
                     ));
                 }
 
+                let size = Pixels(buffer_font_size);
+                if style.style.letter_spacing.is_some() {
+                    defaults.metadata = Explicit::PARAGRAPH_TRACKING.bits();
+                }
+                let spacing = style
+                    .style
+                    .letter_spacing
+                    .or(internal.default_style.letter_spacing)
+                    .or_else(|| {
+                        (internal.letter_spacing != LetterSpacing::ZERO)
+                            .then_some(internal.letter_spacing)
+                    });
+                internal.tracking.apply(&mut defaults, spacing, size);
+
                 // Rebuild AttrsList with new defaults, preserving spans
                 let old_defaults = buffer_line.attrs_list().defaults();
                 let old_spans: Vec<_> = buffer_line
@@ -747,7 +792,13 @@ impl rich_editor::Editor for Editor {
                     .collect();
                 let mut new_list = cosmic_text::AttrsList::new(&defaults);
                 for (range, mut attrs) in old_spans {
-                    rebase_attrs(&mut attrs, &old_defaults, &defaults);
+                    rebase_attrs(
+                        &mut attrs,
+                        &old_defaults,
+                        &defaults,
+                        &mut internal.tracking,
+                        size,
+                    );
                     new_list.add_span(range, &attrs);
                 }
                 let _ = buffer_line.set_attrs_list(new_list);
@@ -840,7 +891,7 @@ impl rich_editor::Editor for Editor {
         };
         let defaults = bl.attrs_list().defaults();
         let span = bl.attrs_list().get_span(idx);
-        attrs_to_style(&span, &defaults, &internal.font_names)
+        attrs_to_style(&span, &defaults, &internal.font_names, &internal.tracking)
     }
 
     fn paragraph_style_at(&self, line: usize) -> paragraph::Style {
@@ -863,7 +914,11 @@ impl rich_editor::Editor for Editor {
                 });
 
                 paragraph::Style {
-                    style: attrs_to_effective_style(&defaults, &internal.font_names),
+                    style: attrs_to_effective_style(
+                        &defaults,
+                        &internal.font_names,
+                        &internal.tracking,
+                    ),
                     alignment: bl.align().map(|a| match a {
                         cosmic_text::Align::Left => Alignment::Left,
                         cosmic_text::Align::Center => Alignment::Center,
@@ -905,6 +960,7 @@ impl Default for Editor {
 impl PartialEq for Internal {
     fn eq(&self, other: &Self) -> bool {
         self.font == other.font
+            && self.letter_spacing == other.letter_spacing
             && self.bounds == other.bounds
             && buffer_from_editor(&self.document).metrics()
                 == buffer_from_editor(&other.document).metrics()
@@ -926,7 +982,8 @@ impl Default for Internal {
             hint: false,
             hint_factor: 1.0,
             version: text::Version::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
+            tracking: Tracking::default(),
             font_features: Vec::new(),
             font_variations: Vec::new(),
             line_height_ratio: 1.3,
@@ -991,6 +1048,7 @@ bitflags::bitflags! {
         const COLOR = 1 << 6;
         const TRACKING = 1 << 7;
         const OPTICAL_SIZE = 1 << 8;
+        const PARAGRAPH_TRACKING = 1 << 9;
     }
 }
 
@@ -1010,10 +1068,56 @@ impl Explicit {
     }
 }
 
+// Cosmic stores only em. Keep the authored pixel values in the editor so
+// resizing and copying a span never round-trip them through its old font size.
+// The high metadata bits travel with the formatting during edits.
+#[derive(Default)]
+struct Tracking {
+    pixels: Vec<Pixels>,
+}
+
+impl Tracking {
+    const SHIFT: u32 = Explicit::all().bits().ilog2() + 1;
+
+    fn get(&self, attrs: &cosmic_text::Attrs<'_>) -> Option<LetterSpacing> {
+        match attrs.metadata >> Self::SHIFT {
+            0 => attrs.letter_spacing_opt.map(|value| Em(value.0).into()),
+            i => Some(self.pixels[i - 1].into()),
+        }
+    }
+
+    fn apply(
+        &mut self,
+        attrs: &mut cosmic_text::Attrs<'_>,
+        spacing: Option<LetterSpacing>,
+        size: Pixels,
+    ) {
+        attrs.metadata &= Explicit::all().bits();
+        if let Some(LetterSpacing::Pixels(px)) = spacing {
+            let index = self
+                .pixels
+                .iter()
+                .position(|&value| value == px)
+                .unwrap_or_else(|| {
+                    self.pixels.push(px);
+                    self.pixels.len() - 1
+                });
+            attrs.metadata |= (index + 1) << Self::SHIFT;
+        }
+        let size = attrs
+            .metrics_opt
+            .map_or(size, |m| Pixels(cosmic_text::Metrics::from(m).font_size));
+        attrs.letter_spacing_opt =
+            spacing.map(|value| cosmic_text::LetterSpacing(value.to_em(size).0));
+    }
+}
+
 fn rebase_attrs<'a>(
     attrs: &mut cosmic_text::Attrs<'a>,
     old_defaults: &cosmic_text::Attrs<'_>,
     new_defaults: &cosmic_text::Attrs<'a>,
+    tracking: &mut Tracking,
+    size: Pixels,
 ) {
     let explicit = Explicit::from_bits_truncate(attrs.metadata);
     if !explicit.contains(Explicit::COLOR) && attrs.color_opt == old_defaults.color_opt {
@@ -1034,11 +1138,12 @@ fn rebase_attrs<'a>(
     if !explicit.contains(Explicit::SIZE) && attrs.metrics_opt == old_defaults.metrics_opt {
         attrs.metrics_opt = new_defaults.metrics_opt;
     }
-    if !explicit.contains(Explicit::TRACKING)
-        && attrs.letter_spacing_opt == old_defaults.letter_spacing_opt
-    {
-        attrs.letter_spacing_opt = new_defaults.letter_spacing_opt;
-    }
+    let spacing = if explicit.contains(Explicit::TRACKING) {
+        tracking.get(attrs)
+    } else {
+        tracking.get(new_defaults)
+    };
+    tracking.apply(attrs, spacing, size);
     if !explicit.contains(Explicit::OPTICAL_SIZE) && attrs.optical_size == old_defaults.optical_size
     {
         attrs.optical_size = new_defaults.optical_size;
@@ -1097,10 +1202,6 @@ fn style_to_attrs<'a>(
 
     if let Some(color) = style.color {
         attrs = attrs.color(text::to_color(color));
-    }
-
-    if let Some(ls) = style.letter_spacing {
-        attrs = attrs.letter_spacing(ls);
     }
 
     if let Some(opsz) = style.optical_size {
@@ -1164,6 +1265,7 @@ fn attrs_to_style(
     attrs: &cosmic_text::Attrs<'_>,
     defaults: &cosmic_text::Attrs<'_>,
     font_names: &HashSet<&'static str>,
+    tracking: &Tracking,
 ) -> Style {
     let explicit = Explicit::from_bits_truncate(attrs.metadata);
     let font = if explicit.contains(Explicit::FONT) || attrs.family != defaults.family {
@@ -1197,9 +1299,9 @@ fn attrs_to_style(
             .filter(|_| explicit.contains(Explicit::COLOR) || attrs.color_opt != defaults.color_opt)
             .map(|c| Color::from_rgba8(c.r(), c.g(), c.b(), c.a() as f32 / 255.0)),
         letter_spacing: if explicit.contains(Explicit::TRACKING)
-            || attrs.letter_spacing_opt != defaults.letter_spacing_opt
+            || tracking.get(attrs) != tracking.get(defaults)
         {
-            attrs.letter_spacing_opt.map(|ls| ls.0)
+            tracking.get(attrs)
         } else {
             None
         },
@@ -1229,6 +1331,7 @@ fn attrs_to_style(
 fn attrs_to_effective_style(
     attrs: &cosmic_text::Attrs<'_>,
     font_names: &HashSet<&'static str>,
+    tracking: &Tracking,
 ) -> Style {
     Style {
         bold: Some(attrs.weight >= cosmic_text::Weight::BOLD),
@@ -1238,7 +1341,7 @@ fn attrs_to_effective_style(
         color: attrs
             .color_opt
             .map(|c| Color::from_rgba8(c.r(), c.g(), c.b(), c.a() as f32 / 255.0)),
-        letter_spacing: attrs.letter_spacing_opt.map(|ls| ls.0),
+        letter_spacing: tracking.get(attrs),
         size: attrs.metrics_opt.map(|m| {
             let m: cosmic_text::Metrics = m.into();
             m.font_size
@@ -1399,7 +1502,7 @@ mod tests {
             Font::default(),
             Pixels(16.0),
             LineHeight::default(),
-            Em::ZERO,
+            LetterSpacing::ZERO,
             Vec::new(),
             Vec::new(),
             Wrapping::Word,
@@ -1414,6 +1517,41 @@ mod tests {
             .lines
             .get(line)
             .and_then(cosmic_text::BufferLine::align)
+    }
+
+    #[test]
+    fn letter_spacing_survives_resizing_and_distinguishes_inherited_tracking() {
+        let mut ed = editor("AB");
+        let mut style = Style {
+            size: Some(10.0),
+            ..Style::default()
+        };
+        ed.set_span_style(0, 0..1, &style);
+        style.size = None;
+        style.letter_spacing = Some(Pixels(-1.0).into());
+        ed.set_span_style(0, 1..2, &style);
+
+        for size in [20.0, 16.0] {
+            ed.update(
+                Size::new(200.0, 200.0),
+                Padding::ZERO,
+                Font::default(),
+                Pixels(size),
+                LineHeight::default(),
+                Pixels(1.0).into(),
+                Vec::new(),
+                Vec::new(),
+                Wrapping::Word,
+                None,
+                Style::default(),
+            );
+            let attrs = ed.buffer().lines[0].attrs_list();
+            let at = |i| attrs.get_span(i).letter_spacing_opt.map(|s| s.0);
+            assert_eq!(at(0), Some(0.1));
+            assert_eq!(at(1), Some(-1.0 / size));
+            assert_eq!(ed.span_style_at(0, 0).letter_spacing, None);
+            assert_eq!(ed.span_style_at(0, 1).letter_spacing, style.letter_spacing);
+        }
     }
 
     #[test]

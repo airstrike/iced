@@ -104,7 +104,7 @@ where
     height: Length,
     padding: Padding,
     wrapping: Wrapping,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     class: Theme::Class<'a>,
     key_binding: Option<Box<dyn Fn(KeyPress) -> Option<Binding<Message>> + 'a>>,
@@ -133,7 +133,7 @@ where
             height: Length::Fit,
             padding: Padding::new(5.0),
             wrapping: Wrapping::default(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             class: <Theme as Catalog>::default(),
             key_binding: None,
@@ -266,7 +266,7 @@ where
     }
 
     /// Sets the letter spacing of the [`TextEditor`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }

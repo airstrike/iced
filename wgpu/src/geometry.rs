@@ -314,7 +314,7 @@ impl geometry::frame::Backend for Frame {
                 shaping: text.shaping,
                 wrapping: text.wrapping,
                 ellipsis: text.ellipsis,
-                letter_spacing: text.letter_spacing,
+                letter_spacing: text.letter_spacing.to_em(text.size).into(),
                 font_features: text.font_features,
                 font_variations: text.font_variations,
                 clip_bounds: self.clip_bounds,

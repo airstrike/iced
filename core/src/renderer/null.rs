@@ -4,7 +4,9 @@ use crate::renderer::{self, Renderer};
 use crate::svg;
 use crate::text::highlighter;
 use crate::text::{self, Text};
-use crate::{Background, Color, Em, Font, Pixels, Point, Rectangle, Size, Transformation};
+use crate::{
+    Background, Color, Font, LetterSpacing, Pixels, Point, Rectangle, Size, Transformation,
+};
 
 impl Renderer for () {
     fn start_layer(&mut self, _bounds: Rectangle) {}
@@ -127,8 +129,8 @@ impl text::Paragraph for () {
         text::Shaping::default()
     }
 
-    fn letter_spacing(&self) -> Em {
-        Em::ZERO
+    fn letter_spacing(&self) -> LetterSpacing {
+        LetterSpacing::ZERO
     }
 
     fn font_features(&self) -> &[crate::font::Feature] {
@@ -224,7 +226,7 @@ impl text::Editor for () {
         _new_font: Font,
         _new_size: Pixels,
         _new_line_height: text::LineHeight,
-        _new_letter_spacing: Em,
+        _new_letter_spacing: LetterSpacing,
         _new_font_features: Vec<crate::font::Feature>,
         _new_wrapping: text::Wrapping,
         _new_alignment: text::Alignment,
@@ -309,7 +311,7 @@ impl text::rich_editor::Editor for () {
         _new_font: Font,
         _new_size: Pixels,
         _new_line_height: text::LineHeight,
-        _new_letter_spacing: Em,
+        _new_letter_spacing: LetterSpacing,
         _new_font_features: Vec<crate::font::Feature>,
         _new_font_variations: Vec<crate::font::Variation>,
         _new_wrapping: text::Wrapping,

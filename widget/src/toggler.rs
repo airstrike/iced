@@ -89,7 +89,7 @@ where
     alignment: text::Alignment,
     text_shaping: text::Shaping,
     wrapping: text::Wrapping,
-    letter_spacing: crate::core::Em,
+    letter_spacing: crate::core::LetterSpacing,
     font_features: Vec<crate::core::font::Feature>,
     spacing: f32,
     font: Option<Font>,
@@ -124,7 +124,7 @@ where
             alignment: text::Alignment::Default,
             text_shaping: text::Shaping::default(),
             wrapping: text::Wrapping::default(),
-            letter_spacing: crate::core::Em::default(),
+            letter_spacing: crate::core::LetterSpacing::default(),
             font_features: Vec::new(),
             spacing: Self::DEFAULT_SIZE / 2.0,
             font: None,
@@ -200,7 +200,7 @@ where
     }
 
     /// Sets the letter spacing of the [`Toggler`].
-    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::Em>) -> Self {
+    pub fn letter_spacing(mut self, letter_spacing: impl Into<crate::core::LetterSpacing>) -> Self {
         self.letter_spacing = letter_spacing.into();
         self
     }

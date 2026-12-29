@@ -2,7 +2,7 @@ use crate::core;
 use crate::core::alignment;
 use crate::core::font;
 use crate::core::text::{Alignment, Ellipsis, LineHeight, Paragraph, Shaping, Wrapping};
-use crate::core::{Color, Em, Font, Pixels, Point, Size, Vector};
+use crate::core::{Color, Font, LetterSpacing, Pixels, Point, Size, Vector};
 use crate::geometry::Path;
 use crate::text;
 
@@ -46,7 +46,7 @@ pub struct Text {
     /// The ellipsis strategy of the text.
     pub ellipsis: Ellipsis,
     /// The letter spacing of the text.
-    pub letter_spacing: Em,
+    pub letter_spacing: LetterSpacing,
     /// The font features of the text.
     pub font_features: Vec<font::Feature>,
     /// The font variation axis settings of the text.
@@ -181,7 +181,7 @@ impl Default for Text {
             shaping: Shaping::default(),
             wrapping: Wrapping::default(),
             ellipsis: Ellipsis::default(),
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: vec![],
             font_variations: vec![],
         }

@@ -4,7 +4,7 @@
 //! per-paragraph formatting directly — no Highlighter needed.
 
 use crate::text::{LineHeight, Wrapping};
-use crate::{Color, Em, Padding, Pixels, Point, Rectangle, Size};
+use crate::{Color, LetterSpacing, Padding, Pixels, Point, Rectangle, Size};
 
 use std::ops::Range;
 
@@ -103,7 +103,7 @@ pub trait Editor: Sized + Default {
         new_font: crate::Font,
         new_size: Pixels,
         new_line_height: LineHeight,
-        new_letter_spacing: Em,
+        new_letter_spacing: LetterSpacing,
         new_font_features: Vec<crate::font::Feature>,
         new_font_variations: Vec<crate::font::Variation>,
         new_wrapping: Wrapping,

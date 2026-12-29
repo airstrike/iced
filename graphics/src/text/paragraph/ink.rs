@@ -98,7 +98,7 @@ mod tests {
     };
     use crate::core::widget::operation::Text as _;
     use crate::core::widget::text::Operand;
-    use crate::core::{Em, Font, Layout, Pixels, Point, Size};
+    use crate::core::{Font, Layout, LetterSpacing, Pixels, Point, Size};
     use crate::text::{self, Paragraph};
     use std::borrow::Cow;
 
@@ -121,7 +121,7 @@ mod tests {
             shaping: Shaping::Advanced,
             wrapping: Wrapping::Word,
             ellipsis: Ellipsis::None,
-            letter_spacing: Em::ZERO,
+            letter_spacing: LetterSpacing::ZERO,
             font_features: Vec::new(),
             font_variations: Vec::new(),
             weight: None,

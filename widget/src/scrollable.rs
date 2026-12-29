@@ -1133,7 +1133,7 @@ where
                 shaping: text::Shaping::Basic,
                 wrapping: text::Wrapping::None,
                 ellipsis: text::Ellipsis::None,
-                letter_spacing: crate::core::Em::default(),
+                letter_spacing: crate::core::LetterSpacing::default(),
                 font_features: Vec::new(),
                 font_variations: Vec::new(),
                 weight: None,
