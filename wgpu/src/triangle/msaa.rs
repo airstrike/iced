@@ -153,11 +153,15 @@ impl Pipeline {
         render_pass.set_scissor_rect(0, 0, size.width, size.height);
     }
 
-    pub fn render_pass<'a>(&self, encoder: &'a mut wgpu::CommandEncoder) -> wgpu::RenderPass<'a> {
+    pub fn render_pass<'a>(
+        &self,
+        encoder: &'a mut wgpu::CommandEncoder,
+        state: &State,
+    ) -> wgpu::RenderPass<'a> {
         let targets = self.targets.read().expect("Read MSAA targets");
         let targets = targets.as_ref().unwrap();
 
-        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("iced_wgpu.triangle.render_pass"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &targets.attachment,
@@ -172,7 +176,16 @@ impl Pipeline {
             timestamp_writes: None,
             occlusion_query_set: None,
             multiview_mask: None,
-        })
+        });
+        pass.set_viewport(
+            0.0,
+            0.0,
+            state.region.width as f32,
+            state.region.height as f32,
+            0.0,
+            1.0,
+        );
+        pass
     }
 }
 
@@ -258,6 +271,7 @@ pub struct State {
     ratio: wgpu::Buffer,
     constants: wgpu::BindGroup,
     last_ratio: Option<Ratio>,
+    region: Size<u32>,
 }
 
 impl State {
@@ -288,6 +302,7 @@ impl State {
             ratio,
             constants,
             last_ratio: None,
+            region: Size::new(0, 0),
         }
     }
 
@@ -319,7 +334,10 @@ impl State {
             self.last_ratio = Some(ratio);
         }
 
-        Transformation::orthographic(targets.size.width, targets.size.height)
+        // The backing texture only grows. Keep the mesh projection and viewport
+        // independent of earlier window sizes so boundary samples stay stable.
+        self.region = region_size;
+        Transformation::orthographic(region_size.width, region_size.height)
     }
 
     pub fn render(

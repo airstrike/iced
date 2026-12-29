@@ -380,6 +380,46 @@ fn rounded_images_and_clips_fit_each_incident_edge() {
     }
 }
 
+/// Growing the MSAA texture must not change which samples a sloping edge covers.
+#[test]
+fn mesh_coverage_survives_a_larger_frame() {
+    use iced_wgpu::core::Transformation;
+    use iced_wgpu::graphics::{
+        Mesh,
+        mesh::{self, Renderer as _},
+    };
+
+    let Some(mut renderer) = headless() else {
+        return;
+    };
+    let small = Size::new(128, 720);
+    let paint = |renderer: &mut Renderer| {
+        let vertices = [[21.332, 609.26], [38.245, 622.751], [26.7, 624.08]].map(|position| {
+            mesh::SolidVertex2D {
+                position,
+                color: color::pack(Color::WHITE),
+            }
+        });
+        renderer.draw_mesh(Mesh::Solid {
+            buffers: mesh::Indexed {
+                vertices: vertices.to_vec(),
+                indices: vec![0, 1, 2],
+            },
+            transformation: Transformation::IDENTITY,
+            clip_bounds: Rectangle::with_size(Size::new(128., 720.)),
+        });
+    };
+
+    let before = draw(&mut renderer, small, paint);
+    assert!(before.iter().any(|rgba| rgba[3] == 255));
+    let _ = draw(&mut renderer, Size::new(256, 1440), paint);
+    let after = draw(&mut renderer, small, paint);
+    assert!(
+        before == after,
+        "mesh coverage changed after growing the target"
+    );
+}
+
 fn headless() -> Option<Renderer> {
     let renderer = block_on(<Renderer as Headless>::new(
         renderer::Settings::default(),

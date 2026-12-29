@@ -296,8 +296,8 @@ fn render<'a>(
     group: impl Iterator<Item = (&'a Layer, &'a [Mesh], Transformation)>,
 ) {
     {
-        let mut render_pass = if let Some((_state, pipeline)) = &mut msaa {
-            pipeline.render_pass(encoder)
+        let mut render_pass = if let Some((state, pipeline)) = &mut msaa {
+            pipeline.render_pass(encoder, state)
         } else {
             encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("iced_wgpu.triangle.render_pass"),
