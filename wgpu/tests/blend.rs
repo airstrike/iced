@@ -574,3 +574,57 @@ fn close(actual: [u8; 4], expected: [u8; 4], tolerance: u8) -> bool {
         .zip(expected)
         .all(|(actual, expected)| actual.abs_diff(expected) <= tolerance)
 }
+
+#[test]
+fn rounded_content_preserves_pixel_edges_at_fractional_origins() {
+    use iced_wgpu::core::Transformation;
+
+    let Some(mut renderer) = headless() else {
+        return;
+    };
+    let frame = Rectangle::new([2.5, 3.5].into(), [26., 24.].into());
+    let row = Rectangle::new([6., 12.].into(), [16., 1.].into());
+    for (scale, offset, zoom) in [
+        (1., 0., 1.),
+        (1., 0.5, 1.),
+        (2., 0.25, 1.),
+        (1.5, 0.25, 1.),
+        (1., 0.25, 1.5),
+        (1.25, 0.75, 1.25),
+    ] {
+        let mut raster = |clip| {
+            let size = Size::new(64, 64);
+            renderer.reset(square(64.));
+            renderer.hint(renderer::Scale {
+                window: scale,
+                application: 1.,
+            });
+            let transform = Transformation::translate(offset, offset) * Transformation::scale(zoom);
+            renderer.with_transformation(transform, |renderer| {
+                if clip {
+                    renderer.start_content_clip(frame, frame, [3.; 4]);
+                }
+                fill(renderer, row, Color::WHITE);
+                if clip {
+                    renderer.end_content_clip();
+                }
+            });
+            Headless::screenshot(&mut renderer, size, scale, Color::TRANSPARENT)
+        };
+        let original = raster(false);
+        let clipped = raster(true);
+        // Fractional translations can antialias the line already. A clip
+        // must preserve that coverage without applying a second filter.
+        assert!(original.chunks_exact(4).any(|p| p[3] >= 127));
+        let difference = clipped
+            .chunks_exact(4)
+            .zip(original.chunks_exact(4))
+            .map(|(a, b)| a[3].abs_diff(b[3]))
+            .max()
+            .unwrap_or_default();
+        assert!(
+            difference <= 1,
+            "scale {scale}, offset {offset}, zoom {zoom}, alpha error {difference}"
+        );
+    }
+}

@@ -796,22 +796,40 @@ impl core::Renderer for Renderer {
     fn start_content_clip(&mut self, visible: Rectangle, frame: Rectangle, radii: [f32; 4]) {
         let rounded = radii.iter().any(|r| *r > 0.);
         self.opacity.rounded_clips.push(rounded);
+        self.layers.push_content_clip(visible);
         if rounded {
-            self.start_composite(visible, 1., core::renderer::BlendMode::PassThrough);
+            // A fractional texture origin would blend adjacent texels when
+            // the group is drawn back into its parent. Align only the
+            // offscreen surface, in the parent's physical pixel grid.
+            // The viewport scissor and the rounded mask retain their bounds.
+            let transform = self.layers.transformation();
+            let scale = self.scale.unwrap_or_default().total();
+            let rect = visible * transform * scale;
+            let x = rect.x.floor();
+            let y = rect.y.floor();
+            let pixels = Rectangle {
+                x,
+                y,
+                width: (rect.x + rect.width).ceil() - x,
+                height: (rect.y + rect.height).ceil() - y,
+            };
+            let surface = if scale > 0. && transform.scale_factor() > 0. {
+                (pixels / scale) * transform.inverse()
+            } else {
+                visible
+            };
+            self.start_composite(surface, 1., core::renderer::BlendMode::PassThrough);
             if let Some(parent) = self.opacity.parents.last_mut() {
                 parent.clip = Some((renderer::Rotation { frame, radians: 0. }, radii));
             }
-        } else {
-            self.layers.push_content_clip(visible);
         }
     }
 
     fn end_content_clip(&mut self) {
         if self.opacity.rounded_clips.pop() == Some(true) {
             self.end_opacity();
-        } else {
-            self.layers.pop_content_clip();
         }
+        self.layers.pop_content_clip();
     }
 
     fn start_layer(&mut self, bounds: Rectangle) {
