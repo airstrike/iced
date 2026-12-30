@@ -1,7 +1,9 @@
 mod focus;
+mod geometry;
 mod state;
 
 pub use focus::Focus;
+pub(crate) use geometry::geometry;
 use state::State;
 
 pub use crate::core::window::{Event, Id, RedrawRequest, Settings};

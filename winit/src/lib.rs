@@ -1707,6 +1707,12 @@ fn run_action<'a, P, C>(
                     let _ = window.raw.set_cursor_hittest(true);
                 }
             }
+            window::Action::GetGeometry(id, channel) => {
+                let geometry = window_manager.get(id).and_then(|window| {
+                    crate::window::geometry(&window.raw, window.state.scale_factor())
+                });
+                let _ = channel.send(geometry);
+            }
             window::Action::GetMonitorSize(id, channel) => {
                 if let Some(window) = window_manager.get(id) {
                     let size = window.raw.current_monitor().map(|monitor| {

@@ -3,11 +3,29 @@ use crate::core::time::Instant;
 use crate::core::window::{
     Direction, Event, Icon, Id, Level, Mode, Screenshot, Settings, UserAttention,
 };
-use crate::core::{Point, Size, Window};
+use crate::core::{Point, Rectangle, Size, Window};
 use crate::futures::Subscription;
 use crate::futures::event;
 use crate::futures::futures::channel::oneshot;
 use crate::task::{self, Task};
+
+/// A window and its current monitor measured together.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Geometry {
+    /// Outer frame in desktop logical coordinates, as used by [`move_to`].
+    pub bounds: Rectangle,
+    /// Available desktop in the same coordinates. Excludes the menu bar and
+    /// Dock on macOS. Other platforms report the full monitor.
+    pub work_area: Rectangle,
+    /// Inner size in application logical units, as used by [`resize`].
+    pub size: Size,
+    /// Desktop logical units per application logical unit.
+    pub scale: f32,
+    /// The current presentation mode.
+    pub mode: Mode,
+    /// Whether the window is maximized.
+    pub maximized: bool,
+}
 
 /// An operation to be performed on some window.
 pub enum Action {
@@ -172,6 +190,9 @@ pub enum Action {
 
     /// Get the logical dimensions of the monitor containing the window with the given [`Id`].
     GetMonitorSize(Id, oneshot::Sender<Option<Size>>),
+
+    /// Get the window frame and current monitor bounds together.
+    GetGeometry(Id, oneshot::Sender<Option<Geometry>>),
 
     /// Set whether the system can automatically organize windows into tabs.
     ///
@@ -462,6 +483,14 @@ pub fn enable_mouse_passthrough<Message>(id: Id) -> Task<Message> {
 /// from being passed to whatever is underneath.
 pub fn disable_mouse_passthrough<Message>(id: Id) -> Task<Message> {
     task::effect(crate::Action::Window(Action::DisableMousePassthrough(id)))
+}
+
+/// Reads the current [`Geometry`] in one event-loop turn.
+///
+/// Returns `None` when the platform cannot report a window position or
+/// current monitor, for example on Wayland.
+pub fn geometry(id: Id) -> Task<Option<Geometry>> {
+    task::oneshot(move |channel| crate::Action::Window(Action::GetGeometry(id, channel)))
 }
 
 /// Gets the logical dimensions of the monitor containing the window with the given [`Id`].
