@@ -152,7 +152,16 @@ where
 
         let is_hovered = cursor.is_over(layout.bounds());
 
-        if matches!(event, Event::Window(window::Event::RedrawRequested(_))) {
+        let redraw = matches!(event, Event::Window(window::Event::RedrawRequested(_)));
+
+        // Focus lives in the child tree. An operation can move it or the
+        // view can be rebuilt before the next redraw updates this widget.
+        if redraw
+            || matches!(
+                event,
+                Event::Keyboard(_) | Event::InputMethod(_) | Event::Edit(_) | Event::Clipboard(_)
+            )
+        {
             let mut count_focused = operation::focusable::count();
 
             self.top.operate(
@@ -167,7 +176,9 @@ where
                 operation::Outcome::Some(count) => count.focused.is_some(),
                 _ => false,
             };
+        }
 
+        if redraw {
             self.is_hovered = is_hovered;
         } else if is_hovered != self.is_hovered {
             shell.request_redraw();
